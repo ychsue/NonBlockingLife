@@ -6,9 +6,9 @@ set -euo pipefail
 RG_NAME="${RG_NAME:-rg-nbl-arm64}"
 VM_NAME="${VM_NAME:-vm-nbl-arm64}"
 LOCATION="${LOCATION:-japaneast}"
-VM_SIZE="${VM_SIZE:-Standard_D2ps_v5}"
+VM_SIZE="${VM_SIZE:-Standard_D2ps_v6}"
 ADMIN_USER="${ADMIN_USER:-azureuser}"
-IMAGE="${IMAGE:-Canonical:ubuntu-24_04-lts-arm64:server:latest}"
+IMAGE="${IMAGE:-Canonical:ubuntu-24_04-lts:server-arm64:latest}"
 # =================================
 
 usage() {

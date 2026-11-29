@@ -677,3 +677,108 @@ az vm list-skus \
   --query "[?contains(name, 'D') && contains(name, 'ps_v7') || contains(name, 'dps_v7') || contains(name, 'Dpsv7') || contains(name, 'dpsv7')].{Name:name, Restrictions:restrictions[0].type}" \
   --output table
 ```
+
+## [2026-11-29] ychsue 那麼，如果要打造成 image，甚至分享給別人呢？
+
+## [2026-11-29] Gemini 回覆
+
+把這套裝好 XFCE、XRDP 與 Flatpak 環境的系統映像檔（Managed Image）存下來，每個月大約只會多花 $0.30 ～ $0.60 美元（約新台幣 10 ～ 20 元）。 [1] (https://azure.microsoft.com/en-us/pricing/details/managed-disks/)
+這筆費用非常低，主要是因為 Azure 的計費規則對這類測試環境相當友善。
+
+一、 為什麼這麼便宜？（計費規則說明）
+
+根據 Azure 受控磁碟定價，將 VM 存成系統映像檔或快照（Standard LRS 儲存體）時：
+• 計費單價：每月每 GB 為 $0.05 美元。
+• 按「實際使用容量」計費：雖然你的 VM 系統碟預設配置了 30 GB，但映像檔只會針對實際寫入資料的區塊收費，空白空間完全免費。 [1] (https://azure.microsoft.com/en-us/pricing/details/managed-disks/)
+
+二、 每月預估增加費用對照表
+
+一套乾淨的 Ubuntu 24.04 ARM64 加上 XFCE 桌面、XRDP 以及 Flatpak 基礎執行環境（Runtime），實際佔用空間通常落在 6 GB ～ 12 GB 之間：
+
+映像檔實際佔用空間	預估內容狀態	每月費用 (USD)	約合新台幣 (TWD)
+6 GB	僅裝好 XFCE + XRDP + 基礎 Flatpak	$0.30 / 月	約 NT$ 10
+8 GB	含完整 GNOME Platform Runtime（最常見）	$0.40 / 月	約 NT$ 13
+12 GB	含額外開發套件與測試快取	$0.60 / 月	約 NT$ 20
+30 GB	整顆系統碟塞滿的上限值	$1.50 / 月	約 NT$ 49
+
+(註：以上以 Standard LRS 單一區域備援估算，不含極微量的儲存體交易操作費。) [1] (https://learn.microsoft.com/en-us/azure/virtual-machines/disks-types), [2] (https://azure.microsoft.com/en-us/pricing/details/managed-disks/)
+
+三、 保存映像檔時的關鍵架構提醒
+
+如果你決定把這個環境存成 Image，以後每次測試就不用重新 apt-get install 與裝 Runtime（開機即可直接測），但務必注意資源群組的隔離：
+1. 不要存在 rg-nbl-arm64 裡面。因為你的腳本 ./azure_vm_flow.sh down 是直接刪除整個 rg-nbl-arm64，如果把 Image 放在同一個群組，下次一鍵清理測試機時會連映像檔一起刪掉。
+2. 建議獨立建一個存放庫群組。例如建立一個專門放映像檔的 rg-nbl-images（此群組本身免費），把系統 Image 存在裡面，之後每次開 vm-nbl-arm64 時直接指定 --image 指向它即可。
+3. 建立映像檔會「一般化（Generalize）」原 VM。在 Azure 擷取系統映像檔前，必須在 VM 內執行 sudo waagent -deprovision+user 清除帳號與機碼，執行後原本這台 VM 就不能再直接開機使用，必須直接刪除並改用新建立的 Image 來開機。
+如果你想把現在這台裝好環境的 VM 打包成可重複使用的映像檔，我可以提供：
+• 完整的擷取指令（從 VM 內清理環境到存入獨立 rg-nbl-images 群組）
+• 更新後的 azure_vm_flow.sh（讓 up 指令直接從你的自訂映像檔開機並自動開通 3389 埠）
+需要我幫你整理這兩段指令嗎？
+顯示安全碼
+
+---
+
+你的理解完全正確：先在 VM 裡執行 vm_commands.sh 把環境裝好，再回到本機透過 azure_vm_flow.sh 執行擷取（Capture）指令存成 Image；至於分享，預設的 Managed Image 僅限自己使用，但透過 Azure Compute Gallery 或匯出 VHD 其實是可以分享給別人的。
+不過在動手製作 Image 前，你的 vm_commands.sh 有一個關鍵路徑陷阱必須先調整，否則存出來的 Image 會變成空殼。
+
+一、 製作 Image 前的關鍵修正（避開 --user 被清空的陷阱）
+
+在 Azure 製作 Linux 映像檔時，必須在 VM 內執行 sudo waagent -deprovision+user 來清除個人帳號與 SSH 金鑰，而 +user 參數會把整個 /home/azureuser 目錄連同裡面所有的檔案徹底刪除。
+目前你的 vm_commands.sh 是把 Flatpak 與桌面設定都放在個人目錄（--user 與 ~/.xsession）： [1]
+• flatpak install -y --user flathub ...（存在 ~/.local/share/flatpak）
+• echo "xfce4-session" > ~/.xsession（存在 /home/azureuser/.xsession） [1]
+如果直接這樣存成 Image，下次開新 VM 時，GNOME 51、dotnet10 與 .xsession 都會不見。 建議調整為系統層級安裝：
+1. Flatpak 改裝在系統層級（--system）：把 setup-flatpak 改用 sudo flatpak remote-add --if-not-exists --system ... 與 sudo flatpak install -y --system ...（存在 /var/lib/flatpak，不會被清掉）。
+2. 桌面設定放進 /etc/skel/：把 gui 裡的設定改為 echo "xfce4-session" | sudo tee /etc/skel/.xsession，這樣以後用這份 Image 開出的任何新帳號，都會自動繼承 .xsession。
+
+二、 完整的製作與使用流程
+
+
+1. 在 VM 端執行準備（僅需做一次）
+
+在目前的 ARM64 VM 裡依序執行調整後的環境安裝：
+bash
+./vm_commands.sh setup-os
+./vm_commands.sh setup-flatpak
+./vm_commands.sh gui
+請謹慎使用程式碼。
+(若要順便把專案原始碼包進去，也可以把 fetch 抓到 /opt/flathub-test 這類系統目錄；若每次都要測最新 GitHub commit，則不用包進 Image。)
+
+2. 在本機端 azure_vm_flow.sh 新增的指令
+
+除了原本的 up 與 down，你在本機腳本加上這三個子命令就完整了： [1]
+• open-rdp：幫建好的 VM 開啟 3389 連接埠（省去每次進 Portal 點選）。
+• capture：在 VM 內執行 waagent -deprovision+user 後，從本機將 VM 停機（Deallocate）、一般化（Generalize），並將映像檔存到獨立的資源群組（例如 rg-nbl-images），避免被 down 誤刪。
+• up-custom（或修改 up 的 IMAGE 變數）：直接指定剛存好的自訂映像檔 ID 開機，開機後不用再跑 setup-os、setup-flatpak 與 gui，可直接跳到 fetch -> build -> 遠端桌面測試。
+在 Azure CLI 建立舊版受控映像 時，因為 ARM64 VM 屬於第二代（Generation 2）虛擬機，執行 az image create 記得加上 --hyper-v-generation V2： [1] (https://learn.microsoft.com/zh-tw/azure/virtual-machines/capture-image-resource)
+bash
+az vm deallocate --resource-group "$RG_NAME" --name "$VM_NAME"
+az vm generalize --resource-group "$RG_NAME" --name "$VM_NAME"
+az group create --name "rg-nbl-images" --location "$LOCATION"
+az image create \
+  --resource-group "rg-nbl-images" \
+  --name "img-nbl-arm64-uat" \
+  --source "$VM_NAME" \
+  --hyper-v-generation V2
+請謹慎使用程式碼。
+(執行完 capture 後，記得跑一次 ./azure_vm_flow.sh down 把原本已經一般化的 rg-nbl-arm64 刪掉。)
+
+三、 這個 Image 可以分享給別人嗎？
+
+視你存儲與發布的方式而定，有三種情況：
+
+分享方式	能否給別人用	說明與適用情境
+1. 一般受控映像 (Managed Image)	不行	綁定在你個人的 Azure 訂用帳戶與單一區域內，外部帳號無法直接存取。
+2. Azure Compute Gallery	可以	透過 RBAC 授權特定外部 Azure 帳號讀取，或設為公開（Community Gallery）讓所有 Azure 用戶直接搜尋開機。
+3. 匯出為 .vhd 磁碟檔	可以	將作業系統磁碟匯出到儲存體帳戶產生下載連結（SAS URL），別人下載後可匯入自己的 Azure 或本機 ARM64 虛擬機。
+
+給開源專案的務實建議：如果你的目的是讓其他開發者或 Flathub 審核人員重現你的測試環境，直接把 azure_vm_flow.sh 與 vm_commands.sh 放進 GitHub 倉庫會比分享 Image 更實用——因為對方不需要跨帳號串接 Azure 權限，也不用負擔你的儲存空間設定，只要執行同一份腳本就能在自己的環境重現。
+需要我直接幫你把 vm_commands.sh 改為支援 Image 製作的 --system 版本，並把 open-rdp 與 capture 整合進完整的 azure_vm_flow.sh 嗎？
+
+---
+
+方向完全正確，不過在改用 --system 時，記得順手補上兩個小細節才不會報錯：
+1. 安裝與移除指令前面要加 sudo：
+在透過 SSH 操作時，系統層級的倉庫寫入需要管理員權限，因此 setup-flatpak 裡的 remote-add、install，以及 build 裡的 uninstall 前面要加上 sudo（例如 sudo flatpak install -y --system ...）；至於 flatpak info --system 和 flatpak run --system 則維持一般權限執行即可。
+2. gui 步驟的 .xsession 也要一併改：
+因為 echo "xfce4-session" > ~/.xsession 這行沒有 --user 字眼，容易漏改；若要存成 Image，記得改成 echo "xfce4-session" | sudo tee /etc/skel/.xsession，這樣新開的 VM 才不會黑畫面。
+今天辛苦了，先好好休息！下次準備好要測試或打包 Image 時，隨時再來討論。
