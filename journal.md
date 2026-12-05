@@ -1,5 +1,13 @@
 # Journal
 
+## [2026-12-05] 初步測試 Mac 上的安裝與初步修正
+在多安裝 `VideoLAN.LibVLC.Mac` 後就有聲音了。
+使用
+``` bash
+dotnet publish src/Nbl.Desktop/Nbl.Desktop.csproj -c Release -r osx-arm64
+```
+即可安裝。
+
 ## [2026-11-29] 完成aarch64 flatpak 新的測試與修正一些錯誤
 
 ## [2026-11-28] 準備在 Azure 上測aarch64 flatpak 的部分

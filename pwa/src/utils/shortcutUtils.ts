@@ -321,14 +321,14 @@ export function showTimer(): void {
   const deviceType = getDeviceType();
   const candidatesAndKind = useAppStore.getState().capabilitiesAndKind;
   let timerUrl = "";
-  if (deviceType === "Shortcuts") {
-    timerUrl = "shortcuts://run-shortcut?name=Show_Timer";
-  } else if (
+  if (
     deviceType === "TWA" ||
     deviceType === "AndroidWebView" ||
     candidatesAndKind?.capabilities.includes("timer")
   ) {
     timerUrl = "nonblockinglife://show-clock";
+  } else if (deviceType === "Shortcuts") {
+    timerUrl = "shortcuts://run-shortcut?name=Show_Timer";
   } else if (deviceType === "Windows") {
     timerUrl = "ms-clock:timer";
   }
@@ -348,20 +348,7 @@ export function triggerShortcutTimer(
   const deviceType = getDeviceType();
   const capabilitiesAndKind = useAppStore.getState().capabilitiesAndKind;
 
-  if (deviceType === "Shortcuts") {
-    try {
-      // 格式: shortcuts://run-shortcut?name=<shortcut_name>&input=<input_value>
-      const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(config.shortcutName)}&input=${encodeURIComponent(JSON.stringify(config))}`;
-      openExternalHref(shortcutUrl);
-      console.log(
-        `✅ Triggered shortcut: ${config.shortcutName} with task: ${taskTitle} (${config.timerMinutes} mins)`,
-      );
-      return true;
-    } catch (error) {
-      console.error("Failed to trigger shortcut:", error);
-      return false;
-    }
-  } else if (
+  if (
     deviceType === "TWA" ||
     deviceType === "AndroidWebView" ||
     capabilitiesAndKind?.capabilities.includes("timer") ||
@@ -377,6 +364,19 @@ export function triggerShortcutTimer(
     );
     // const aConfig = automateConfig ?? getAutomateConfig(config.started ? "start" : "end");
     // return triggerAutomateFlow(taskTitle, { ...aConfig, taskTitle });
+  } else if (deviceType === "Shortcuts") {
+    try {
+      // 格式: shortcuts://run-shortcut?name=<shortcut_name>&input=<input_value>
+      const shortcutUrl = `shortcuts://run-shortcut?name=${encodeURIComponent(config.shortcutName)}&input=${encodeURIComponent(JSON.stringify(config))}`;
+      openExternalHref(shortcutUrl);
+      console.log(
+        `✅ Triggered shortcut: ${config.shortcutName} with task: ${taskTitle} (${config.timerMinutes} mins)`,
+      );
+      return true;
+    } catch (error) {
+      console.error("Failed to trigger shortcut:", error);
+      return false;
+    }
   } else if (deviceType === "Windows") {
     // 用ms-clock 協定來觸發 Windows 時鐘 app 的計時器功能
     try {
