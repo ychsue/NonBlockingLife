@@ -7,6 +7,12 @@
 dotnet publish src/Nbl.Desktop/Nbl.Desktop.csproj -c Release -r osx-arm64
 ```
 即可安裝。
+### 試看看能否 Mac 上產生 DMG
+使用 velopack 來打包 DMG。
+``` bash
+cd desktop
+./build-dmg.sh
+```
 
 ## [2026-11-29] 完成aarch64 flatpak 新的測試與修正一些錯誤
 

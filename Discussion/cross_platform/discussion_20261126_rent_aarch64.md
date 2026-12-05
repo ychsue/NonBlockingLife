@@ -7,37 +7,38 @@
 以下是使用 Azure CLI 來建立、測試和刪除一個用於 aarch64 測試的 Azure 虛擬機的計畫書：
 
 1. **建立虛擬機**：
+
    - 使用以下命令來建立一個新的 Azure 虛擬機：
-     ~~~bash
+     ```bash
      az vm create --resource-group <yourResourceGroup> --name <yourVMName> --image <imageName> --size Standard_D2s_v3 --admin-username <yourUsername> --generate-ssh-keys
-     ~~~
+     ```
    - 這個命令會在指定的資源群組中建立一個虛擬機，並自動生成 SSH 金鑰。
-
 2. **測試虛擬機**：
+
    - 列出虛擬機的 IP 地址以測試連接性：
-     ~~~bash
+     ```bash
      az vm list-ip-addresses --resource-group <yourResourceGroup> --name <yourVMName> --output table
-     ~~~
+     ```
    - 確保可以通過 SSH 連接到虛擬機進行測試。
-
 3. **停止虛擬機**：
+
    - 測試完成後，停止虛擬機以避免不必要的費用：
-     ~~~bash
+     ```bash
      az vm stop --resource-group <yourResourceGroup> --name <yourVMName>
-     ~~~
-
+     ```
 4. **刪除虛擬機**：
-   - 測試完成並確認不再需要虛擬機後，刪除它：
-     ~~~bash
-     az vm delete --resource-group <yourResourceGroup> --name <yourVMName> --no-wait --yes
-     ~~~
-   - 請注意，這是一個破壞性命令，執行後虛擬機將被永久刪除。
 
+   - 測試完成並確認不再需要虛擬機後，刪除它：
+     ```bash
+     az vm delete --resource-group <yourResourceGroup> --name <yourVMName> --no-wait --yes
+     ```
+   - 請注意，這是一個破壞性命令，執行後虛擬機將被永久刪除。
 5. **清理資源**：
+
    - 如果不再需要資源群組中的其他資源，可以刪除整個資源群組：
-     ~~~bash
+     ```bash
      az group delete --name <yourResourceGroup> --no-wait --yes
-     ~~~
+     ```
    - 這將刪除資源群組及其所有包含的資源。
 
 請根據您的需求替換命令中的參數，例如 `<yourResourceGroup>`、`<yourVMName>`、`<imageName>` 和 `<yourUsername>`。這樣可以確保您能夠有效地管理虛擬機的生命週期，並避免不必要的費用。
@@ -64,8 +65,6 @@
 * **設定測試時限**：建議把建機、裝環境、跑測試、抓 Log 壓縮在 **1～2 小時內完成**，測試結束立刻拆機。
 * **確認測試目標**：對齊你的 manifest 與相依檔（例如 `io.github.ychsue.nonblockinglife.yml` 與 `nuget-sources*.json`），確認 `aarch64` 建置能否通過、Flatpak 安裝後啟動與核心功能是否正常。
 
-
-
 ---
 
 ## 二、 實行階段（Execute）：建機、建置與測試流程
@@ -75,31 +74,22 @@
 1. 在 Azure Portal（或用 Azure CLI）建立 `rg-flatpak-arm64-test`，挑選支援 Arm64 VM 的區域並建立 Ubuntu Arm64 虛擬機（建議使用 SSH 金鑰登入）。
 2. 透過 SSH 連入 VM，先更新套件並安裝 Flatpak 建置與測試所需工具：
 
-
 ```bash
 sudo apt update
 sudo apt install -y git flatpak flatpak-builder xvfb dbus-x11
 
 ```
 
-
 (若需要看實際圖形介面，也可視需求安裝輕量桌面/遠端連線工具，或直接以 `xvfb-run` 做啟動與 log 驗證。)
-
-
 
 ### 2. 準備 Manifest 與拉取程式碼
 
 1. 取得你的分支或檔案（例如 `[https://github.com/ychsue/flathub/tree/io.github.ychsue.nonblockinglife](https://github.com/ychsue/flathub/tree/io.github.ychsue.nonblockinglife)` 中的 manifest 與 `nuget-sources*.json`），並確認上游原始碼來源（例如 `[https://github.com/ychsue/NonBlockingLife](https://github.com/ychsue/NonBlockingLife)`）與分支/tag 一致。
-
-
 2. 確認沒有把 `flathub.json` 寫死只允許 `x86_64`（若要測 `aarch64` 建置，需確保架構設定已放開或對應正確）。
-
-
 
 ### 3. 安裝 Runtime 並執行建置
 
 1. 加入 Flathub 並安裝你的 `.yml` 對應的 Runtime、SDK 與 `.NET` Extension（例如 `org.gnome.Platform`、`org.gnome.Sdk`、`org.freedesktop.Sdk.Extension.dotnet10`）：
-
 
 ```bash
 flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -107,17 +97,14 @@ flatpak --user install -y flathub <你的Runtime> <你的SDK> <你的DotnetExten
 
 ```
 
-
 2. 執行 `flatpak-builder` 建置並安裝到 `--user`：
+
 ```bash
 flatpak-builder --user --install --force-clean build-dir io.github.ychsue.nonblockinglife.yml
 
 ```
 
-
 3. 若遇到編譯或 NuGet / 原生庫（如 `libbass.so` 或其他 `.so`）錯誤，把完整終端機輸出存成 log 檔備查。
-
-
 
 ---
 
@@ -126,14 +113,8 @@ flatpak-builder --user --install --force-clean build-dir io.github.ychsue.nonblo
 建議分三層快速驗收，避免只看「有編過」就收工：
 
 * **建置與打包檢查**：`flatpak-builder` 是否完整跑完且沒有缺少 `aarch64` 套件或路徑錯誤。
-
-
 * **啟動冒煙測試（Smoke Test）**：執行 `flatpak run io.github.ychsue.nonblockinglife`（或在無桌面環境下用 `xvfb-run -a flatpak run io.github.ychsue.nonblockinglife` 搭配逾時測試），觀察是否秒退、Core Dump 或缺少動態函式庫。
-
-
 * **功能與 Log 檢核**：確認視窗初始化、核心功能與音效/檔案路徑行為是否正常，並把關鍵錯誤訊息與測試結論整理下來，方便之後回覆 Flathub PR 或決定是否保留 `aarch64` 支援。
-
-
 
 ---
 
@@ -142,30 +123,29 @@ flatpak-builder --user --install --force-clean build-dir io.github.ychsue.nonblo
 測試完成、Log 也確認拿回本機後，請務必依以下步驟**徹底刪除資源**，不要只按關機：
 
 1. **刪除整個 Resource Group（最保險）**：
+
 * 在 Azure Portal 前往 `rg-flatpak-arm64-test`，點選 **Delete resource group**，輸入資源群組名稱確認刪除。
 * 或使用 Azure CLI 執行：
+
 ```bash
 az group delete --name rg-flatpak-arm64-test --yes --no-wait
 
 ```
 
-
-
-
 2. **二次確認殘留資源**：
+
 * 幾分鐘後回到 Azure Portal 檢查 `rg-flatpak-arm64-test` 是否已消失；若你是把 VM 建在既有 Resource Group 裡，務必個別確認 **Virtual machine、OS Disk（受控磁碟）、Public IP address、Network interface** 都已刪除。
 
-
 3. **檢查 Cost Management**：
+
 * 隔天或稍後至 **Cost Management + Billing（成本管理與計費）** 查看該資源群組的帳單曲線是否已歸零/持平（注意 Azure 成本報表有時會有數小時延遲）。
-
-
 
 ---
 
 你這次在 Azure 上主要是打算先跑通 **`flatpak-builder` 建置與 `xvfb-run` 啟動測試**，還是也需要裝桌面環境實際操作畫面？如果有貼出你目前 `io.github.ychsue.nonblockinglife.yml` 的 `sources` 與 `build-commands` 段落，我可以幫你先檢查有沒有 `aarch64` 路徑或架構變數的潛在問題。
 
-## [2026-11-26] ychsue 
+## [2026-11-26] ychsue
+
 1. 所以，為了快速建置，我是否盡量使用 az 來管理租用、啟動、安裝、測試、UAT、以及最後的清理？這樣，我就可以把他們寫在一個列表，一個階段執行一條即可？
 2. 然後也有個 SOP，類似這個 `flatpak_commands.md` ，進到 VM 安裝時，就按照這個一步一步安裝？
 3. 遠端有辦法做UAT測試嗎？也是先寫出一個 script 我在遠端執行對接 VM，模擬使用者操作流程，確認功能是否正常？
@@ -185,6 +165,7 @@ az group delete --name rg-flatpak-arm64-test --yes --no-wait
 每階段代表性的 `az` 指令可以長這樣（假設資源群組叫 `rg-nbl-arm64`、VM 叫 `vm-nbl-arm64`）：
 
 * **租用與啟動**：
+
 ```bash
 az group create --name rg-nbl-arm64 --location eastus && \
 az vm create --resource-group rg-nbl-arm64 --name vm-nbl-arm64 \
@@ -193,21 +174,19 @@ az vm create --resource-group rg-nbl-arm64 --name vm-nbl-arm64 \
 
 ```
 
-
 * **查詢連線 IP**：
+
 ```bash
 az vm show -d --resource-group rg-nbl-arm64 --name vm-nbl-arm64 --query publicIps -o tsv
 
 ```
 
-
 * **完成並停止租用（退租）**：
+
 ```bash
 az group delete --name rg-nbl-arm64 --yes --no-wait
 
 ```
-
-
 
 ---
 
@@ -218,20 +197,12 @@ az group delete --name rg-nbl-arm64 --yes --no-wait
 
 * Runtime / SDK / `.NET` extension 版本號對齊問題
 * 專案裡是否有寫死 `linux-x64` 或架構相關參數需要調整
-
-
 * 缺少原生相依庫（如 `libbass.so` / `gst-launch-1.0` / `vlc` / `WebKitGTK` / `SkiaSharp` 等）導致編譯或啟動失敗
-
-
 
 一份好用的 `flatpak_commands.md` 建議包含四段：
 
 1. **環境與 Flatpak 初始化**（裝 `flatpak`、`flatpak-builder`、`xvfb`、加 Flathub remote、裝對應 `aarch64` runtime/SDK）
-
-
 2. **取得程式碼與 manifest**（抓你的 `feature/flatpak` 分支或對應目錄，確認 `./nuget-sources.json` 等路徑正確）
-
-
 3. **執行建置與安裝**（`flatpak-builder --user --install --force-clean ...` 並把輸出導到 log 檔）
 4. **啟動與錯誤排查指令**（先用 `xvfb-run` 測是否秒退、看 log 是否有缺 `.so` 或例外）
 
@@ -243,17 +214,9 @@ az group delete --name rg-nbl-arm64 --yes --no-wait
 
 * **遠端 script 能做的事（適合自動化與回歸驗證）**：
 * 透過 SSH 在 VM 上用 `xvfb-run` 啟動你的 Flatpak App、跑指定參數或測試指令、檢查 exit code 與 stdout/stderr log 是否有 crash 或缺少相依庫。
-
-
 * 檢查設定檔、資料目錄、同步/網路或音效初始化回傳狀態（例如 headless 環境下無音效卡時的初始化行為是否符合預期而非閃退）。
-
-
-
-
 * **需要「人眼 / 桌面畫面」補齊的 UAT**：
 * 因為是桌面 GUI 程式（Avalonia），視窗是否真的畫出來、版面是否錯亂、互動流程是否順暢，**最可靠的還是你在遠端連上桌面看一眼操作**（或搭配桌面工具/截圖查看），測完有問題再改 manifest 或程式碼，重跑建置即可。
-
-
 
 ---
 
@@ -265,8 +228,6 @@ az group delete --name rg-nbl-arm64 --yes --no-wait
 * `flatpak_commands.md`：進 VM 後逐步執行的建置、安裝與除錯指令手冊。
 * `uat_smoke_test.sh`：放遠端透過 `ssh` 呼叫 VM 執行的自動化驗證腳本（跑啟動測試、抓 log、打包結果回傳本機）。
 * 你的 Flatpak 打包檔案（例如 manifest `.yml`、`./nuget-sources.json`、desktop/icon 等），確保在 `aarch64` 路徑與架構設定上已準備好。
-
-
 
 #### （2）執行時最重要的注意事項
 
@@ -292,11 +253,10 @@ az group delete --name rg-nbl-arm64 --yes --no-wait
 
 1. **關於 `admin-username**`：不用去「查」既有的值，而是「自己取一個合法的使用者名稱」（例如 `azureuser` 或 `nbltest`），在 `az vm create` 時建立該帳號；若加上 `--generate-ssh-keys`，Azure CLI 還會順便幫你在本機 `~/.ssh/` 產生 SSH 金鑰對並自動綁定，之後就能直接用 `ssh <admin-username>@<公用IP>` 登入。
 2. **用 `az` 還是 `portal.azure.com`？**
+
 * **建議裝好並登入 `az`（Azure CLI）在終端機跑 `azure_vm_flow.sh**`。好處是每一步都可重現、能直接印出公用 IP、最後一鍵 `az group delete` 整群清掉不容易漏掉磁碟或 IP。
 * **Portal 則當作「肉眼二次確認（保險）」**：尤其是第一次用時，建完與退租後可以打開 `portal.azure.com` 看一眼 Resource Group 有沒有在、退租後有沒有消失，心裡會更踏實。
 * *(小提醒：建機前若不確定哪個區域有 Arm64 機型配額，可先跑 `az vm list-skus --location eastus --size Standard_D2ps_v5 --output table` 確認一下。)*
-
-
 
 ---
 
@@ -433,9 +393,11 @@ az --version
 ```
 
 然後跑
+
 ```bash
 az login --use-device-code  # 因為我是使用 Windows Ubuntu 子系統，無法直接開瀏覽器登入
 ```
+
 然後回到 windows 打開該網址完成登入。
 
 ## [2026-11-26] ychsue 檢查完 japaneast 有可用的 Standard_D2ps_v5 配額，接著就要在 VM 上面安裝了，可以寫個輔助指令集在 VM 上執行 Flatpak 建置與測試嗎？
@@ -445,14 +407,11 @@ az login --use-device-code  # 因為我是使用 Windows Ubuntu 子系統，無�
 先直接回答你關於流程與 UAT 的確認：
 
 1. **流程順序完全正確**：進 VM 後 → 裝基礎套件（`git`、`flatpak`、`xvfb`、`dbus-x11`、`file` 等） → 加 Flathub 與安裝 `org.flatpak.Builder`、`org.gnome.Platform//51`、`org.gnome.Sdk//51`、`org.freedesktop.Sdk.Extension.dotnet10//26.08` → `git clone` 你的 Flathub 分支並用 `org.flatpak.Builder` 建置安裝 → 檢查安裝後產出的執行檔確實是 `ARM aarch64` → 跑 headless `xvfb-run` Smoke Test。
-
-
 2. **UAT 指令在哪裡跑？**
+
 * **「連線到 VM（例如開 SSH 視窗或遠端桌面 / X11 forwarding）」的指令是在你本機（Windows / WSL）執行**。
 * **真正啟動 GUI 視窗讓你點按鈕、看畫面、操作功能（UAT）的指令（`flatpak run io.github.ychsue.nonblockinglife`）是在連上 VM 的那個終端機或遠端桌面裡執行**（除非你用 `ssh -X` 或遠端桌面，否則畫面不會自己跳回 Windows）。
 * 為了讓你少裝一整套沉重的 Ubuntu Desktop，下面 `vm_commands.sh` 我順便幫你準備了最輕量的 **Xfce + xrdp（遠端桌面）** 選項：需要做人工 GUI UAT 時，只要跑 `./vm_commands.sh gui`，就能直接用 Windows 內建的「遠端桌面連線（mstsc）」輸入 VM IP 連進去開視窗操作！
-
-
 
 ---
 
@@ -575,7 +534,6 @@ case "$cmd" in
     exit 1
     ;;
 esac
-
 ```
 
 ---
@@ -584,14 +542,14 @@ esac
 
 1. **本機開機與拿 IP**：`./azure_vm_flow.sh up`
 2. **把 `vm_commands.sh` 傳進 VM 並登入**（把 `<IP>` 換成上一步印出的 IP）：
+
 ```bash
 scp vm_commands.sh azureuser@<IP>:~/
 ssh azureuser@<IP>
-
 ```
 
-
 3. **在 VM 裡依序跑完 1～6 步**：
+
 ```bash
 chmod +x ~/vm_commands.sh
 ./vm_commands.sh setup-os
@@ -600,22 +558,24 @@ chmod +x ~/vm_commands.sh
 ./vm_commands.sh build
 ./vm_commands.sh verify-arch
 ./vm_commands.sh smoke
-
 ```
-
 
 4. **遠端 GUI UAT（如果第 6 步順利、想親眼操作畫面）**：
+
 * 在 VM 執行 `./vm_commands.sh gui` 並設一組臨時密碼。
-* 在你 **Windows 本機** 打開「遠端桌面連線（Remote Desktop Connection）」，輸入 VM 的 `<IP>` 登入 Xfce 桌面，開終端機執行 `flatpak run --user io.github.ychsue.nonblockinglife` 進行操作測試。
+* (測試後發現還需要開通RDP port)
 
-
-5. **測完回本機（WSL）立刻退租停扣款**：
-```bash
-./azure_vm_flow.sh down
-
+```Shell
+az vm open-port --resource-group rg-nbl-arm64 --name vm-nbl-arm64 --port 3389 --priority 1010
 ```
 
+* 在你 **Windows 本機** 打開「遠端桌面連線（Remote Desktop Connection）」，輸入 VM 的 `<IP>` 登入 Xfce 桌面，開終端機執行 `flatpak run --user io.github.ychsue.nonblockinglife` 進行操作測試。
 
+5. **測完回本機（WSL）立刻退租停扣款**：
+
+```bash
+./azure_vm_flow.sh down
+```
 
 *(小提醒：看你的 `io.github.ychsue.nonblockinglife.yml` 中使用了 `-p:NblUseSystemBass=true`，若 `build` 或 `smoke` 階段有報缺少 `libbass.so` 或相關依賴，直接把 `build.log` / `smoke.log` 錯誤段落貼上來，我們立刻調整！)*
 
@@ -632,12 +592,10 @@ chmod +x ~/vm_commands.sh
 在 Azure Marketplace 中，Ubuntu Server 的 Publisher 是 `Canonical`，Offer 通常不是 `ubuntu-24_04-lts-arm64`，而是 **`ubuntu-24_04-lts`**，ARM64 的 SKU 通常是 **`arm64`**（或 **`server_arm64`**，視版本而定）：
 
 * **建議先改用**：
+
 ```bash
 IMAGE="Canonical:ubuntu-24_04-lts:arm64:latest"
-
 ```
-
-
 
 ---
 
@@ -654,29 +612,97 @@ az vm image list \
   --all \
   --query "[].{urn:urn, sku:sku, version:version}" \
   --output table | tail -n 15
-
 ```
 
 看到清單後，把 `urn` 欄位裡最新那一筆（例如 `Canonical:ubuntu-24_04-lts:arm64:24.04....` 或 `:latest`）填入 `azure_vm_flow.sh` 的 `IMAGE` 變數即可，再重跑 `./azure_vm_flow.sh up`。
 
 ---
+
 經過一番折騰，我得先
+
 ```bash
 az provider register --namespace Microsoft.Compute
 ```
+
 一段短時間後
+
 ```bash
 az vm list-usage --location japaneast --output table | head -n 40
 ```
+
 這樣才有 Quota 可用，看看列表
 
 然後要查詢哪些可用
-``` bash
+
+```bash
 az vm list-skus \
   --location japaneast \
   --query "[?contains(name, 'D') && contains(name, 'ps_v7') || contains(name, 'dps_v7') || contains(name, 'Dpsv7') || contains(name, 'dpsv7')].{Name:name, Restrictions:restrictions[0].type}" \
   --output table
 ```
+
+## [2026-11-28] ychsue 全部測完，順利在 aarch64 架構下完成 flatpak 的建置與執行。看看有沒有可能保留這個系統映像檔案 ，然後退租
+
+## [2026-11-28] Gemini 回答
+
+這三個問題都很關鍵，尤其是「留存環境 vs. 省錢」的取捨，先幫你一次講清楚！
+
+---
+
+### 1. RDP 連線沒有聲音，正常嗎？
+
+**完全正常！** 透過 `xrdp` 連進 Linux Server 的 Xfce 桌面時，預設不會自動把音訊轉送到 Windows 遠端桌面（需要另外設定 PulseAudio / PipeWire xrdp sink 與勾選本機 RDP 音訊重新導向）。
+
+對 Flathub 建置與 GUI 冒煙測試來說，**沒有聲音完全不影響測試結果**（只要程式能正常開啟、渲染 UI、互動不崩潰即可），不用花時間硬調音效。
+
+---
+
+### 2. 怎麼拍出「正在跑 `aarch64` + 你的 App 畫面」給 Flathub？
+
+最乾淨、最具說服力的做法，是**直接在 RDP 的 Xfce 桌面裡開一個終端機（Terminal），跟你的 App 視窗並排顯示**，然後按 `PrintScreen`（或用 Xfce 的「螢幕擷取工具」`xfce4-screenshooter`）截圖。
+
+在終端機裡跑這兩行，讓畫面同時清楚呈現 **ARM64 架構** 與 **Flatpak 執行狀態**：
+
+```bash
+uname -m && lscpu | head -n 5
+flatpak run io.github.ychsue.nonblockinglife &
+
+```
+
+畫面裡同時看得到：
+
+* 終端機輸出 `aarch64`（以及 `Architecture: aarch64`）
+* 前景跑起 `io.github.ychsue.nonblockinglife` 的 GUI 視窗
+* 或是用 `flatpak ps` 確認目前正在以 Flatpak 沙箱執行
+
+這樣截出來的圖給 Flathub 維護者看，一目了然、毫無爭議。
+
+---
+
+### 3. 能把辛苦裝半小時的環境存下來，下次快速載入嗎？
+
+**可以，但有明顯的「便利性 vs. 持續扣費」代價**，你可以依需求決定要不要留：
+
+#### 方案 A：建立 Azure Compute Gallery 映像檔 / VM Image（能快速建機，但有儲存費）
+
+你可以把這台 VM 捕獲（Capture）或建立成自訂映像檔（Image / Compute Gallery），下次就能直接從自訂映像檔開機，跳過半小時的套件與 Flatpak 安裝。
+
+* **代價**：只要映像檔或 Snapshot 還留在 Azure，就會按容量**持續產生儲存費用**（雖然比開著 VM 便宜很多，但不是完全 `$0`）。
+* **關鍵提醒**：在 Azure 執行 `az vm generalize` 把 VM 變成通用映像檔後，**原本那台 VM 就會被停用且無法再直接開機**，必須用新映像檔重新建立 VM。
+
+#### 方案 B：不留映像檔，測完直接整組刪除（最省錢、零殘留）
+
+既然你已經把步驟寫進 `vm_commands.sh` 與 `azure_vm_flow.sh`，而且之後若改用 GitHub Actions 跑自動化建置驗證，其實**未必每次都需要留著 Azure 映像檔**。
+
+* 只要跑 `./azure_vm_flow.sh down`（或在 Portal 刪除整個 `rg-nbl-arm64` 資源群組），所有資源與費用立刻歸零。
+
+### 我的建議
+
+先把**截圖**拍好存回本機（可以用 `scp` 抓回來，或直接透過 RDP 剪貼簿／共用資料夾帶回 Windows）；等截圖與 UAT 確認完畢，若近期沒有要密集手動重開這台 VM，**直接整組刪除最乾脆**；若你明確打算這幾天還要手動改程式、反覆重開測試，再考慮把映像檔存下來。
+
+你目前截圖已經拍好了嗎？如果拍好了，隨時可以準備收尾退租！
+
+---
 
 ## [2026-11-29] ychsue 那麼，如果要打造成 image，甚至分享給別人呢？
 

@@ -21,6 +21,10 @@
     <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
     <PackageIcon>128_logo.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackId>io.github.ychsue.nonblockinglife</PackId>
+    <PackVersion>3.3.1</PackVersion>
+    <PackTitle>NonBlockingLife</PackTitle>
+    <Authors>Young-Chung Hsue</Authors>
   </PropertyGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
