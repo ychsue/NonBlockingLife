@@ -16,5 +16,7 @@ dotnet publish \
 ## 2. 使用 velopack 打包 DMG
 vpk pack \
     --packDir ./src/Nbl.Desktop/bin/Release/net10.0/osx-arm64/publish \
+    --packId io.github.ychsue.nonblockinglife \
+    --packVersion 3.3.1 \
     --mainExe Nbl.Desktop \
     --icon ./src/Nbl.Desktop/Assets/icon.icns

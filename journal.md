@@ -7,8 +7,8 @@
 dotnet publish src/Nbl.Desktop/Nbl.Desktop.csproj -c Release -r osx-arm64
 ```
 即可安裝。
-### 試看看能否 Mac 上產生 DMG
-使用 velopack 來打包 DMG。
+### [x] 試看看能否 Mac 上產生 PKG
+使用 velopack 來打包 PKG。
 ``` bash
 cd desktop
 ./build-dmg.sh
