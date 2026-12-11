@@ -1,5 +1,24 @@
 # Journal
 
+## [2026-12/11] 修正 Wayland WebKit 問題
+1. 在升級到 Ubuntu 26.04 後，發現 WebKit 在 Wayland 下的 viewport 計算有問題，需要透過多次 resize 事件來修正。
+   * 原本使用 X11 好像正常，但後來發現也不正常，只好由 C# 來解決，透過在 `LayoutUpdated` 事件中多次觸發 resize 事件來修正，原因也大致寫在裡面，也許未來人們會修正這個問題，然後就不再需要這個補強了。
+      - 如果沒有 PWA 進去， Ratio =1, 但是，有PWA之後，Ratio 常常是 2 開始，只好每隔一秒 resize，直到 Ratio 接近、甚至等於 1 為止。
+   * [MainWindow.axaml.cs](desktop/src/Nbl.Desktop/MainWindow.axaml.cs) 修正了 Wayland WebKit 問題，透過觸發多次 resize 事件來確保 WebKit 正確計算 viewport。原本是透過 `Opened` 事件處理，但後來發現，隨便手動拉動視窗都有可能出問題，因此改為在 `LayoutUpdated` 事件中處理。
+   * 然後，隔 1s 才改變 Width，確保 WebKit 有足夠時間重新計算 viewport，不然會一直閃。
+2. 原來，除了 `#if WINDOWS` 有效，若需要 `#if LINUX` 或 `#if MACOS`，則需要在 `.csproj` 中加入對應的條件編譯符號，例如：
+   ```xml
+   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+       <DefineConstants>LINUX</DefineConstants>
+   </PropertyGroup>
+   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+       <DefineConstants>MACOS</DefineConstants>
+   </PropertyGroup>
+   ```
+   * [AudioPlayers.cs](desktop/src/Nbl.Desktop/AudioPlayers.cs) 試著不使用 `#if ...` 來分，而改用 Registration 的方式來註冊不同平台的音效服務。
+   * [Nbl.Desktop.csproj](desktop/src/Nbl.Desktop/Nbl.Desktop.csproj) 中則使用 `<Compile Remove>` 的方式，將沒有要引入的 AudioPlayer 實作排除，避免在不需要的平台上編譯。
+   * [GStreamerPlayer.cs](desktop/src/Nbl.Desktop/Players/GStreamerPlayer.cs) 為 Linux 平台的音效實作，使用 GStreamer 來播放音效。像這個，當這個 C# 有被 include 時，自動就會將 AudioPlayerFactory 註冊對應的實作，也因此 `AudioPlayers.cs` 不需要再額外判斷平台。
+
 ## [2026-12-05] 初步測試 Mac 上的安裝與初步修正
 在多安裝 `VideoLAN.LibVLC.Mac` 後就有聲音了。
 使用

@@ -84,6 +84,13 @@ public partial class MainWindow : Window, IHideableWindow
             e.Cancel = true;
             Hide();
         };
+        LayoutUpdated += async (_, _) =>
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                await FixWaylandWebKitStartupBugAsync();
+            }            
+        };
         _origins = new OriginPolicy(options.AllowedOrigins);
         _dispatcher = new BridgeDispatcher(OperatingSystem.IsLinux() ? "linux" : "windows", version ?? "0.1.0", new HttpIcsFetcher(), host, alarms, timers);
 
@@ -235,5 +242,45 @@ public partial class MainWindow : Window, IHideableWindow
 
         // 終止整個桌面行程，無須各別關閉
         desktop.Shutdown();
+    }
+
+    private async Task FixWaylandWebKitStartupBugAsync()
+    {
+        // Workaround for WebKitGTK / Wayland HiDPI initialization bug.
+        //
+        // Sometimes WebKit reports viewport width as
+        // Bounds.Width * RenderScaling during startup.
+        //
+        // Example:
+        //   Bounds=501 -> innerWidth=1002
+        //
+        // Triggering a few resize events eventually causes
+        // WebKit to recalculate the viewport correctly.
+        //
+        // Ubuntu 26.04 + Wayland reproducible.
+        // X11 and Ubuntu 24.04 appear unaffected.
+        var originalWidth = 0d;
+        for (int i = 0; i < 20; i++)
+        {
+            await Task.Delay(1000);
+            var jsWidth = await ExecuteJS("window.innerWidth;");
+            // 如果jsWidth/Bounds.Width ~ 1，那就可以break
+            var ratio = int.TryParse(jsWidth, out var w) ? w / (double)Bounds.Width : 0d;
+            originalWidth = originalWidth == 0d ? Bounds.Width : originalWidth;
+            Console.WriteLine(
+                $"Bounds={Bounds.Width}, JS={w}, Ratio={ratio:F2}"
+            );
+            if (Math.Abs(ratio - 1) < 0.1)
+            {
+                break;
+            }
+            if (Math.Abs(Bounds.Width - originalWidth) < 10)
+            {
+                Width += 1;
+            } else
+            {
+                Width = originalWidth;
+            }
+        }
     }
 }

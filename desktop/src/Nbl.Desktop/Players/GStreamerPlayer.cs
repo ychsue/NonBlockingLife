@@ -1,10 +1,19 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Nbl.Bridge;
 
-namespace Nbl.Desktop;
+namespace Nbl.Desktop.Players;
 
+internal static class GStreamerPlayerRegistration
+{
+    [ModuleInitializer]
+    internal static void Register()
+    {
+        AudioPlayerFactory.RegisterFactory(() => new GStreamerPlayer());
+    }
+}
 /*
- * GStreamerPlayer is an implementation of IAudioPlayer using GStreamer.
+ * Linux: GStreamerPlayer is an implementation of IAudioPlayer using GStreamer.
  * It handles audio playback through the GStreamer multimedia framework.
  * 這個是 flatpak 有提供的
  */

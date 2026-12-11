@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Nbl.Bridge;
+using Nbl.Desktop.Players;
 
 namespace Nbl.Desktop;
 
