@@ -17,4 +17,9 @@ public class ToastOptions
 
     /// <summary>Toast 關閉時觸發（例如停止對應的鈴聲）。</summary>
     public Action? OnClosed { get; set; }
+
+    /// <summary>通知可提供的通用動作；Portal 與 Toast 實作各自行對應。</summary>
+    public IReadOnlyList<ToastAction> Actions { get; set; } = Array.Empty<ToastAction>();
 }
+
+public sealed record ToastAction(string Id, string Label, Action OnInvoked);

@@ -25,6 +25,16 @@ public sealed class AlarmAudioManager
         get { lock (_gate) return _ringing.Count > 0; }
     }
 
+    public IReadOnlyCollection<string> RingingKeys
+    {
+        get { lock (_gate) return [.. _ringing]; }
+    }
+
+    public bool IsRingingKey(string key)
+    {
+        lock (_gate) return _ringing.Contains(key);
+    }
+
     public void Start(string key, string? sound = null)
     {
         lock (_gate)

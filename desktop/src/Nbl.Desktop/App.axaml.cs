@@ -223,13 +223,35 @@ public partial class App : Application
         {
             var key = "alarm:" + due.Key;
             _audio.Start(key, SoundLibrary.Resolve(due.Sound));
-            await host.ShowNotification(new ToastOptions { Title = "⏰ NonBlockingLife", Body = due.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
+            await host.ShowNotification(new ToastOptions
+            {
+                Title = "⏰ NonBlockingLife",
+                Body = due.Label,
+                IsAlarm = true,
+                OnClosed = () => _audio.Stop(key),
+                Actions =
+                [
+                    new ToastAction("open", "Open", () => host.ShowClockWindow(1)),
+                    new ToastAction("stop", "Stop", () => _audio.Stop(key))
+                ]
+            });
         }
         foreach (var t in timers.TakeFinished(now))
         {
             var key = "timer:" + t.Id;
             _audio.Start(key, SoundLibrary.Resolve(t.Sound));
-            await host.ShowNotification(new ToastOptions { Title = "⏳ " + L10n.TimerFinished, Body = t.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
+            await host.ShowNotification(new ToastOptions
+            {
+                Title = "⏳ " + L10n.TimerFinished,
+                Body = t.Label,
+                IsAlarm = true,
+                OnClosed = () => _audio.Stop(key),
+                Actions =
+                [
+                    new ToastAction("open", "Open", () => host.ShowClockWindow(1)),
+                    new ToastAction("stop", "Stop", () => _audio.Stop(key))
+                ]
+            });
         }
 
         if (afterResume)

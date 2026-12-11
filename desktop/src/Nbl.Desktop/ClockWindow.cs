@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Nbl.Bridge;
 using System.Text.Json.Nodes;
@@ -184,7 +185,7 @@ public sealed class ClockWindow : Window, IHideableWindow
     private void RefreshAlarms()
     {
         var alarms = _alarms.Snapshot();
-        var sig = string.Join("|", alarms.Select(a => $"{a.Key}@{a.FireAt.ToUnixTimeSeconds()}:{a.Sound}"));
+        var sig = string.Join("|", alarms.Select(a => $"{a.Key}@{a.FireAt.ToUnixTimeSeconds()}:{a.Sound}:{_audio?.IsRingingKey("alarm:" + a.Key)}"));
         if (sig == _alarmSig) return;
         _alarmSig = sig;
         _alarmList.Children.Clear();
@@ -196,6 +197,15 @@ public sealed class ClockWindow : Window, IHideableWindow
             var key = a.Key;
             del.Click += (_, _) => { _audio?.Stop("alarm:" + key); _alarms.Remove(key); Refresh(); };
             var pick = BuildSoundButton(a.Sound, s => { _alarms.SetSound(key, s); Refresh(); });
+            var actions = new List<Button> { pick, del };
+            if (_audio?.IsRingingKey("alarm:" + key) == true)
+            {
+                var stop = new Button { Content = L10n.TrayStopAlarmsTitle };
+                stop.Click += (_, _) => { _audio?.Stop("alarm:" + key); Refresh(); };
+                actions.Insert(1, stop);
+            }
+            var actionPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            foreach (var action in actions) actionPanel.Children.Add(action);
             _alarmList.Children.Add(Row(
                 new StackPanel
                 {
@@ -203,17 +213,20 @@ public sealed class ClockWindow : Window, IHideableWindow
                     {
                         new TextBlock { Text = a.FireAt.ToLocalTime().ToString("MM/dd HH:mm"), FontSize = 20 },
                         new TextBlock { Text = a.Label, Opacity = 0.7 },
+                        _audio?.IsRingingKey("alarm:" + key) == true
+                            ? new TextBlock { Text = L10n.CW_IsPlaying, Foreground = Brushes.OrangeRed, FontWeight = FontWeight.Bold }
+                            : new TextBlock(),
                         SoundCaption(a.Sound),
                     },
                 },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { pick, del } }));
+                actionPanel));
         }
     }
 
     private void RefreshTimers(DateTimeOffset now)
     {
         var timers = _timers.Snapshot();
-        var sig = string.Join("|", timers.Select(t => $"{t.Id}:{t.State}:{t.Duration.Ticks}:{t.EndAt?.ToUnixTimeSeconds()}:{t.Sound}"));
+        var sig = string.Join("|", timers.Select(t => $"{t.Id}:{t.State}:{t.Duration.Ticks}:{t.EndAt?.ToUnixTimeSeconds()}:{t.Sound}:{_audio?.IsRingingKey("timer:" + t.Id)}"));
         if (sig != _timerSig)
         {
             _timerSig = sig;
@@ -223,8 +236,8 @@ public sealed class ClockWindow : Window, IHideableWindow
                 _timerList.Children.Add(new TextBlock { Text = L10n.CW_NoTimer, Opacity = 0.6 });
             else
             {
-                // 將 t.status 為 Running 的 sort 到前面
-                timers = [.. timers.OrderByDescending(t => t.State == TimerState.Running)];
+                // 將 t.status 為 Running 或者 isPlaying 的 sort 到前面
+                timers = [.. timers.OrderByDescending(t => t.State == TimerState.Running || _audio?.IsRingingKey("timer:" + t.Id) == true)];
                 foreach (var t in timers) _timerList.Children.Add(BuildTimerRow(t));
             }
         }
@@ -254,14 +267,34 @@ public sealed class ClockWindow : Window, IHideableWindow
         del.Click += (_, _) => { _audio?.Stop("timer:" + id); _timers.Remove(id); Refresh(); };
 
         var pick = BuildSoundButton(t.Sound, s => { _timers.SetSound(id, s); Refresh(); });
+        var actionPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        actionPanel.Children.Add(toggle);
+        actionPanel.Children.Add(reset);
+        actionPanel.Children.Add(plus);
+        actionPanel.Children.Add(pick);
+        if (_audio?.IsRingingKey("timer:" + id) == true)
+        {
+            var stop = new Button { Content = L10n.TrayStopAlarmsTitle };
+            stop.Click += (_, _) => { _audio?.Stop("timer:" + id); Refresh(); };
+            actionPanel.Children.Add(stop);
+        }
+        actionPanel.Children.Add(del);
 
         // 如果 t.Status 為 Running，則顯示黃色
         return Row(
             new StackPanel
             {
-                Children = { remaining, new TextBlock { Text = $"{t.Label}（{Format(t.Duration)}）", Opacity = 0.7 }, SoundCaption(t.Sound) },
+                Children =
+                {
+                    remaining,
+                    new TextBlock { Text = $"{t.Label}（{Format(t.Duration)}）", Opacity = 0.7 },
+                    _audio?.IsRingingKey("timer:" + id) == true
+                        ? new TextBlock { Text = L10n.CW_IsPlaying, Foreground = Brushes.OrangeRed, FontWeight = FontWeight.Bold }
+                        : new TextBlock(),
+                    SoundCaption(t.Sound)
+                },
             },
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { toggle, reset, plus, pick, del } },
+            actionPanel,
             t.State == TimerState.Running
             );
     }

@@ -1,6 +1,9 @@
 # Journal
 
-## [2026-12/11] 修正 Wayland WebKit 問題
+## [2026-12-11] 加上 XdgNotificationService 
+需要測試一下使用體會一陣子
+
+## [2026-12-11] 修正 Wayland WebKit 問題
 1. 在升級到 Ubuntu 26.04 後，發現 WebKit 在 Wayland 下的 viewport 計算有問題，需要透過多次 resize 事件來修正。
    * 原本使用 X11 好像正常，但後來發現也不正常，只好由 C# 來解決，透過在 `LayoutUpdated` 事件中多次觸發 resize 事件來修正，原因也大致寫在裡面，也許未來人們會修正這個問題，然後就不再需要這個補強了。
       - 如果沒有 PWA 進去， Ratio =1, 但是，有PWA之後，Ratio 常常是 2 開始，只好每隔一秒 resize，直到 Ratio 接近、甚至等於 1 為止。

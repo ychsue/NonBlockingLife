@@ -31,3 +31,17 @@
 5. 現在少了停止音效（不過，音效只有一個，也許就直接 _audio.stopAll() 就好），那麼，若很難改造 string action，那就設參數，然後呼叫 _audio.stopAll()，如何處理比較好？
 6. 能否盡量對齊 [ToastWindow](/desktop/src/Nbl.Desktop/ToastWindow.cs) 與 [ToastOptions](/desktop/src/Nbl.Desktop/ToastOptions.cs) 的設計，讓兩者在使用上盡量有一致性？如果很難，可以取捨，畢竟， action center 或 portal notification 本來就屬於系統的，無法完全控制其行為。
 7. 以上並非定案，請先討論，謝謝。
+
+## MAI Code 2 的建議（2026-12-11）
+
+建議先保留 `ToastWindow`，把 Linux 的 `org.freedesktop.portal.Notification` 當成通知後端之一，而不是直接取代所有平台或移除現有通知方式。
+
+設計方向：
+
+1. Linux 優先嘗試 Portal Notification；如果服務不存在、DBus 初始化失敗或呼叫失敗，就自動回退到現有 `ToastWindow`。
+2. Windows 與 macOS 維持原本的 `ToastWindow`；不要因為介面改成 async 影響兩個平台原本的行為。
+3. 不要把 Portal action 字串直接綁成平台實作細節。通知應保留通用的 action ID 與 callback，由 `DesktopHost` 將 action 轉成對應視窗或音效動作。
+4. 鬧鐘與計時器至少提供兩種明確動作：開啟 ClockWindow，以及停止對應鈴聲；鈴聲停止不能只依賴 `OnClosed`，因為桌面可能不會回報點擊或關閉。
+5. 進度條仍以 `ToastWindow` 為主。Portal/Action Center 的常駐時間與進度條由桌面殼控制，程式不應每分鐘更新通知或假設通知一定長期保留。
+6. 短期不需要新增通知模式設定頁；未來若要讓使用者切換，才將 Portal、自製 Toast 與自動回退等選項存入 `DataPaths.Root` 的設定 JSON。
+7. ClockWindow 應直接向 `AlarmAudioManager` 取得正在播放的 key，並顯示「正在播放」與對應停止鈴聲按鈕，不需要由 Portal notification reverse 推回來源。

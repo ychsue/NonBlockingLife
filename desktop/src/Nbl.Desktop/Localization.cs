@@ -80,6 +80,14 @@ public static class L10n
             _ => "Open Sounds Folder"
         };
 
+    public static string CW_IsPlaying =>
+        CurrentLanguage switch
+        {
+            "zh-TW" => "播放中",
+            "ja" => "再生中",
+            _ => "Playing"
+        };
+
     public static string CW_DefaultSound =>
         CurrentLanguage switch
         {

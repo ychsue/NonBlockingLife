@@ -11,7 +11,11 @@ public class DesktopFeatureTests
         public List<(string Id, string Title, string Body, bool Alarm)> Notes = new();
         public List<Uri> Opened = new();
         public List<(string Title, string Text)> Shared = new();
-        public void ShowNotification(ToastOptions options) => Notes.Add((options.Id, options.Title, options.Body, options.IsAlarm));
+        public Task ShowNotification(ToastOptions options)
+        {
+            Notes.Add((options.Id, options.Title, options.Body, options.IsAlarm));
+            return Task.CompletedTask;
+        }
         public void OpenExternal(Uri url) => Opened.Add(url);
         public void Share(string title, string text) => Shared.Add((title, text));
         public void ShowMainWindow() { }

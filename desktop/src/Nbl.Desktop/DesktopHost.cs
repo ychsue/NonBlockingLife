@@ -12,28 +12,34 @@ public sealed class DesktopHost : IDesktopHost
     private ClockWindow? _clock;
 
     private XdgNotificationService? _notificationService;
+    private readonly Dictionary<string, Action> _notificationActions = [];
 
     public Uri? BaseUri { get; set; }
 
     public void Attach(MainWindow main, ClockWindow clock)
     {
-      _main = main;
-      _clock = clock;
-      _notificationService = new XdgNotificationService();  
-      _notificationService.ActionInvoked += (id, action) =>
-      {
-          Dispatcher.UIThread.Post(() =>
-          {
-              if (action == "show-main-window")
-              {
-                  ShowMainWindow();
-              } else if (action == "show-clock-window")
-              {
-                  ShowClockWindow(1);
-              }
+        _main = main;
+        _clock = clock;
 
-          });
-      };
+        if (!OperatingSystem.IsLinux()) return;
+
+        try
+        {
+            _notificationService = new XdgNotificationService();
+            _notificationService.ActionInvoked += (id, action) =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_notificationActions.TryGetValue(action, out var callback))
+                        callback();
+                });
+            };
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[nbl] XDG notification portal unavailable: {ex.Message}");
+            _notificationService = null;
+        }
     } 
 
 
@@ -62,17 +68,37 @@ public sealed class DesktopHost : IDesktopHost
     {
         if (_notificationService is not null)
         {
-            await _notificationService.ShowAsync(new PortalNotificationRequest(
-                Id: options.Id,
-                Title: options.Title,
-                Body: options.Body,
-                Priority: options.IsAlarm ? "urgent" : "normal",
-                Buttons: new NotificationButtonSpec[]
-                {
-                    new NotificationButtonSpec("Show", options.IsAlarm ? "show-clock-window" : "show-main-window")
-                }
-            ));
-            return;
+            var actions = new List<NotificationButtonSpec>();
+            foreach (var action in options.Actions)
+            {
+                var actionId = $"{options.Id}:{action.Id}";
+                _notificationActions[actionId] = action.OnInvoked;
+                actions.Add(new NotificationButtonSpec(action.Label, actionId));
+            }
+
+            if (options.Actions.Count == 0)
+            {
+                var openActionId = $"{options.Id}:open";
+                _notificationActions[openActionId] = options.IsAlarm ? () => ShowClockWindow(1) : ShowMainWindow;
+                actions.Add(new NotificationButtonSpec(options.IsAlarm ? "Open clock" : "Open", openActionId));
+            }
+
+            try
+            {
+                await _notificationService.ShowAsync(new PortalNotificationRequest(
+                    Id: options.Id,
+                    Title: options.Title,
+                    Body: options.Body,
+                    Priority: options.IsAlarm ? "urgent" : "normal",
+                    Buttons: actions
+                ));
+                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"[nbl] Portal notification failed; using ToastWindow: {ex.Message}");
+                _notificationService = null;
+            }
         }
         if (options.OnClick == null)
         {
