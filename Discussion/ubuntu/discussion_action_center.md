@@ -1,6 +1,6 @@
 # 試著在 Linux 上加上使用 org.freedesktop.portal.Notification
 
-## [2026-12-11] ychsue
+## [2026-12-11] ychsue補充
 因為 flathub reviewer 說我的 Notifications 在 Linux desktop 上沒有正常顯示，建議使用 Notification portal 來取代原本的方式。
 我和 Gemini 討論了之後，決定在 Linux 上讓使用者預設使用 org.freedesktop.portal.Notification 來顯示通知。
 [14:10] 準備Linux 提供 org.freedesktop.portal.Notification 的支援
@@ -45,3 +45,22 @@
 5. 進度條仍以 `ToastWindow` 為主。Portal/Action Center 的常駐時間與進度條由桌面殼控制，程式不應每分鐘更新通知或假設通知一定長期保留。
 6. 短期不需要新增通知模式設定頁；未來若要讓使用者切換，才將 Portal、自製 Toast 與自動回退等選項存入 `DataPaths.Root` 的設定 JSON。
 7. ClockWindow 應直接向 `AlarmAudioManager` 取得正在播放的 key，並顯示「正在播放」與對應停止鈴聲按鈕，不需要由 Portal notification reverse 推回來源。
+
+## [2026-12-11] ychsue補充
+1. 我剛剛測了，效果極好。那麼，您覺得現在讓使用者可以選擇是否使用 Custom Notification 會是一個合理的設計嗎？現在差別就在於使用者沒辦法一直看到通知進度與進程。點了就會消失(無論是通知本身還是按鈕）。只好讓使用者習慣別沒事把他點掉？（好像也可以）
+2. 有一個困擾我的點是，在Linux（Windows 不會）我點 Open，如果此App已經打開，而他前面被像是 VSCode 擋住，視窗不會自動跳到最前面，使用者可能會以為沒有反應。這個問題該如何解決呢？若很難就再想想沒關係。
+
+## [2026-12-11] MAI Code 2 實作簡述
+
+- 已在 MainWindow 的選單加入 Linux「通知」設定，提供 `自動 / 系統通知 / 自製通知` 三種模式。
+- `自動`：Linux 一般通知優先使用 Portal，有 Duration 或進度需求時使用 Custom Toast；Portal 失敗會回退 Custom Toast。Windows/macOS 維持原本 Toast。
+- `系統通知`：Linux 優先使用 Portal；服務不可用時仍回退 Custom Toast，避免通知消失。
+- `自製通知`：全部走原有 `ToastWindow`。
+- 使用者選擇會存入 `DataPaths.Root/notification.json`。
+- 已將 Portal action callback 改為以 notification ID 管理；執行 action 或重複通知同一 ID 時會清理 callback。
+- 鬧鐘與計時器的 Open、Stop 按鈕文字已改走 `L10n`。
+- ClockWindow 的正在播放文字已改用既有 `L10n.CW_IsPlaying`。
+- 打開 MainWindow／ClockWindow 時會嘗試解除最小化、短暫置頂並呼叫 `Activate()`；Wayland 無法保證取得前景焦點，因此不強制反覆搶焦點。
+
+## [2026-12-11] ychsue補充
+對了，有個怪現象，那就是當我按 SystemNotification 的按鈕，比方停止音效，他的滑鼠游標會變成一直在轉圈圈的樣子，恐怕有持續1分鐘，這期間無論我做什麼，他都是那個樣子，請問您知道原因嗎？

@@ -23,5 +23,9 @@ public interface IDesktopHost
     /// </summary>
     void ShowClockWindow(int tabIndex = 0);
 
+    NotificationMode NotificationMode { get; }
+
+    void SetNotificationMode(NotificationMode mode);
+
     Uri? BaseUri { get; }
 }

@@ -20,6 +20,8 @@ public class DesktopFeatureTests
         public void Share(string title, string text) => Shared.Add((title, text));
         public void ShowMainWindow() { }
         public void ShowClockWindow(int tabIndex = 0) { }
+        public NotificationMode NotificationMode { get; private set; } = NotificationMode.Auto;
+        public void SetNotificationMode(NotificationMode mode) => NotificationMode = mode;
 
         public Task<string?> ExecuteJS(string code) => Task.FromResult<string?>(null);
         public Uri? BaseUri => null;

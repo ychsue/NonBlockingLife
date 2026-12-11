@@ -299,5 +299,37 @@ public static class L10n
             "zh-TW" => "結束 (_X)",
             "ja" => "終了 (_X)",
             _ => "Exit (_X)"
-        };  
+        };
+
+    public static string NotificationSettingsMenu =>
+        CurrentLanguage switch
+        {
+            "zh-TW" => "通知",
+            "ja" => "通知",
+            _ => "Notifications"
+        };
+
+    public static string NotificationAuto =>
+        CurrentLanguage switch
+        {
+            "zh-TW" => "自動",
+            "ja" => "自動",
+            _ => "Automatic"
+        };
+
+    public static string NotificationSystem =>
+        CurrentLanguage switch
+        {
+            "zh-TW" => "系統通知",
+            "ja" => "システム通知",
+            _ => "System Notification"
+        };
+
+    public static string NotificationCustom =>
+        CurrentLanguage switch
+        {
+            "zh-TW" => "自製通知",
+            "ja" => "カスタム通知",
+            _ => "Custom Notification"
+        };
 }

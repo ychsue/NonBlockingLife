@@ -13,6 +13,10 @@ public sealed class DesktopHost : IDesktopHost
 
     private XdgNotificationService? _notificationService;
     private readonly Dictionary<string, Action> _notificationActions = [];
+    private readonly Dictionary<string, HashSet<string>> _notificationActionIds = [];
+    private readonly object _notificationActionsGate = new();
+
+    public NotificationMode NotificationMode { get; private set; } = NotificationMode.Auto;
 
     public Uri? BaseUri { get; set; }
 
@@ -20,27 +24,60 @@ public sealed class DesktopHost : IDesktopHost
     {
         _main = main;
         _clock = clock;
+        NotificationMode = NotificationSettings.Load();
 
-        if (!OperatingSystem.IsLinux()) return;
+        if (!OperatingSystem.IsLinux() || NotificationMode == NotificationMode.Custom) return;
 
         try
         {
             _notificationService = new XdgNotificationService();
-            _notificationService.ActionInvoked += (id, action) =>
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_notificationActions.TryGetValue(action, out var callback))
-                        callback();
-                });
-            };
+            _notificationService.ActionInvoked += HandlePortalAction;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine($"[nbl] XDG notification portal unavailable: {ex.Message}");
             _notificationService = null;
         }
-    } 
+    }
+
+    public void SetNotificationMode(NotificationMode mode)
+    {
+        NotificationMode = mode;
+        NotificationSettings.Save(mode);
+
+        if (mode == NotificationMode.Custom)
+        {
+            _notificationService = null;
+            return;
+        }
+
+        if (OperatingSystem.IsLinux() && _notificationService is null)
+        {
+            try
+            {
+                _notificationService = new XdgNotificationService();
+                _notificationService.ActionInvoked += HandlePortalAction;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"[nbl] XDG notification portal unavailable: {ex.Message}");
+            }
+        }
+    }
+
+    private void HandlePortalAction(string notificationId, string actionId)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            Action? callback;
+            lock (_notificationActionsGate)
+            {
+                _notificationActions.TryGetValue(actionId, out callback);
+            }
+            ClearNotificationActions(notificationId);
+            callback?.Invoke();
+        });
+    }
 
 
 
@@ -51,7 +88,9 @@ public sealed class DesktopHost : IDesktopHost
             if (_main is null) return;
             _main.Show();
             if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
+            _main.Topmost = true;
             _main.Activate();
+            Dispatcher.UIThread.Post(() => _main.Topmost = false);
         });
     }
 
@@ -66,26 +105,46 @@ public sealed class DesktopHost : IDesktopHost
 
     public async Task ShowNotification(ToastOptions options)
     {
-        if (_notificationService is not null)
+        var notificationService = _notificationService;
+        var usePortal = OperatingSystem.IsLinux()
+            && NotificationMode != NotificationMode.Custom
+            && notificationService is not null
+            && (NotificationMode == NotificationMode.System || !options.Duration.HasValue);
+
+        if (usePortal)
         {
             var actions = new List<NotificationButtonSpec>();
+            ClearNotificationActions(options.Id);
+            var actionIds = new HashSet<string>();
             foreach (var action in options.Actions)
             {
                 var actionId = $"{options.Id}:{action.Id}";
-                _notificationActions[actionId] = action.OnInvoked;
+                lock (_notificationActionsGate)
+                {
+                    _notificationActions[actionId] = action.OnInvoked;
+                }
+                actionIds.Add(actionId);
                 actions.Add(new NotificationButtonSpec(action.Label, actionId));
             }
 
             if (options.Actions.Count == 0)
             {
                 var openActionId = $"{options.Id}:open";
-                _notificationActions[openActionId] = options.IsAlarm ? () => ShowClockWindow(1) : ShowMainWindow;
-                actions.Add(new NotificationButtonSpec(options.IsAlarm ? "Open clock" : "Open", openActionId));
+                lock (_notificationActionsGate)
+                {
+                    _notificationActions[openActionId] = options.IsAlarm ? () => ShowClockWindow(1) : ShowMainWindow;
+                }
+                actionIds.Add(openActionId);
+                actions.Add(new NotificationButtonSpec(options.IsAlarm ? L10n.OpenClockMenuItem : L10n.Tray1Title, openActionId));
+            }
+            lock (_notificationActionsGate)
+            {
+                _notificationActionIds[options.Id] = actionIds;
             }
 
             try
             {
-                await _notificationService.ShowAsync(new PortalNotificationRequest(
+                await notificationService!.ShowAsync(new PortalNotificationRequest(
                     Id: options.Id,
                     Title: options.Title,
                     Body: options.Body,
@@ -97,6 +156,7 @@ public sealed class DesktopHost : IDesktopHost
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"[nbl] Portal notification failed; using ToastWindow: {ex.Message}");
+                ClearNotificationActions(options.Id);
                 _notificationService = null;
             }
         }
@@ -108,6 +168,23 @@ public sealed class DesktopHost : IDesktopHost
                 options.OnClick = ShowMainWindow;
         }
         ToastWindow.Show(options);
+    }
+
+    private void ClearNotificationActions(string notificationId)
+    {
+        lock (_notificationActionsGate)
+        {
+            if (_notificationActionIds.TryGetValue(notificationId, out var actionIds))
+            {
+                foreach (var actionId in actionIds)
+                    _notificationActions.Remove(actionId);
+                _notificationActionIds.Remove(notificationId);
+            }
+        }
+        if (_notificationService is not null)
+        {
+            _ = _notificationService.RemoveAsync(notificationId);
+        }
     }
 
     public void OpenExternal(Uri uri)

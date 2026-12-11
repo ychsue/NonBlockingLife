@@ -15,6 +15,11 @@
                 <MenuItem x:Name="OpenSoundsFolderMenuItem" Header="📁 開啟音效資料夾"
                     Click="OnOpenSoundsFolder" />
             </MenuItem>
+            <MenuItem x:Name="NotificationSettingsMenu" Header="通知">
+                <MenuItem x:Name="NotificationAutoMenuItem" Header="自動" ToggleType="Radio" Click="OnNotificationAuto" />
+                <MenuItem x:Name="NotificationSystemMenuItem" Header="系統通知" ToggleType="Radio" Click="OnNotificationSystem" />
+                <MenuItem x:Name="NotificationCustomMenuItem" Header="自製通知" ToggleType="Radio" Click="OnNotificationCustom" />
+            </MenuItem>
             <MenuItem x:Name="ExitMenuItem" Header="結束 (_X)" Click="OnExitApp" />
         </Menu>
         <!-- 原本的 WebView 內容 -->

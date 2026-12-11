@@ -2,6 +2,7 @@
 
 ## [2026-12-11] 加上 XdgNotificationService 
 需要測試一下使用體會一陣子
+[16:32] 目前都很好，只差按了 SystemNotification 的按鈕後，游標會變成迴圈樣一段將近一分鐘的時間。
 
 ## [2026-12-11] 修正 Wayland WebKit 問題
 1. 在升級到 Ubuntu 26.04 後，發現 WebKit 在 Wayland 下的 viewport 計算有問題，需要透過多次 resize 事件來修正。

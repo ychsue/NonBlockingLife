@@ -75,6 +75,12 @@ public partial class MainWindow : Window, IHideableWindow
         StopSoundsMenuItem.Header = L10n.StopSoundsMenuItem;
         OpenSoundsFolderMenuItem.Header = L10n.OpenSoundsFolderMenuItem;
         ExitMenuItem.Header = L10n.ExitMenuItem;
+        NotificationSettingsMenu.Header = L10n.NotificationSettingsMenu;
+        NotificationAutoMenuItem.Header = L10n.NotificationAuto;
+        NotificationSystemMenuItem.Header = L10n.NotificationSystem;
+        NotificationCustomMenuItem.Header = L10n.NotificationCustom;
+        NotificationSettingsMenu.IsVisible = OperatingSystem.IsLinux();
+        UpdateNotificationMenuChecks();
         // TopMenuControl.IsVisible = BridgeDispatcher.IsFlatpak; //只有在 Flatpak 環境下才顯示頂部選單列
 
         String? version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
@@ -214,6 +220,35 @@ public partial class MainWindow : Window, IHideableWindow
     private void OnOpenClockWindow(object? sender, RoutedEventArgs e)
     {
         _host?.ShowClockWindow(1);
+    }
+
+    private void OnNotificationAuto(object? sender, RoutedEventArgs e)
+    {
+        SetNotificationMode(NotificationMode.Auto);
+    }
+
+    private void OnNotificationSystem(object? sender, RoutedEventArgs e)
+    {
+        SetNotificationMode(NotificationMode.System);
+    }
+
+    private void OnNotificationCustom(object? sender, RoutedEventArgs e)
+    {
+        SetNotificationMode(NotificationMode.Custom);
+    }
+
+    private void SetNotificationMode(NotificationMode mode)
+    {
+        _host?.SetNotificationMode(mode);
+        UpdateNotificationMenuChecks();
+    }
+
+    private void UpdateNotificationMenuChecks()
+    {
+        var mode = _host?.NotificationMode ?? NotificationMode.Auto;
+        NotificationAutoMenuItem.IsChecked = mode == NotificationMode.Auto;
+        NotificationSystemMenuItem.IsChecked = mode == NotificationMode.System;
+        NotificationCustomMenuItem.IsChecked = mode == NotificationMode.Custom;
     }
 
     private void OnStopSounds(object? sender, RoutedEventArgs e)

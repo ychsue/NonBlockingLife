@@ -65,7 +65,9 @@ public sealed class ClockWindow : Window, IHideableWindow
 
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Topmost = true;
         Activate();
+        Dispatcher.UIThread.Post(() => Topmost = false);
     }
 
     private Control BuildAlarmTab()
