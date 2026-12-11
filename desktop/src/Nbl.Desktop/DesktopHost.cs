@@ -11,9 +11,30 @@ public sealed class DesktopHost : IDesktopHost
     private MainWindow? _main;
     private ClockWindow? _clock;
 
+    private XdgNotificationService? _notificationService;
+
     public Uri? BaseUri { get; set; }
 
-    public void Attach(MainWindow main, ClockWindow clock) => (_main, _clock) = (main, clock);
+    public void Attach(MainWindow main, ClockWindow clock)
+    {
+      _main = main;
+      _clock = clock;
+      _notificationService = new XdgNotificationService();  
+      _notificationService.ActionInvoked += (id, action) =>
+      {
+          Dispatcher.UIThread.Post(() =>
+          {
+              if (action == "show-main-window")
+              {
+                  ShowMainWindow();
+              } else if (action == "show-clock-window")
+              {
+                  ShowClockWindow(1);
+              }
+
+          });
+      };
+    } 
 
 
 
@@ -37,8 +58,22 @@ public sealed class DesktopHost : IDesktopHost
         });
     }
 
-    public void ShowNotification(ToastOptions options)
+    public async Task ShowNotification(ToastOptions options)
     {
+        if (_notificationService is not null)
+        {
+            await _notificationService.ShowAsync(new PortalNotificationRequest(
+                Id: options.Id,
+                Title: options.Title,
+                Body: options.Body,
+                Priority: options.IsAlarm ? "urgent" : "normal",
+                Buttons: new NotificationButtonSpec[]
+                {
+                    new NotificationButtonSpec("Show", options.IsAlarm ? "show-clock-window" : "show-main-window")
+                }
+            ));
+            return;
+        }
         if (options.OnClick == null)
         {
             if (options.IsAlarm)
@@ -81,7 +116,7 @@ public sealed class DesktopHost : IDesktopHost
             var clipboard = _main is null ? null : TopLevel.GetTopLevel(_main)?.Clipboard;
             if (clipboard is null) return;
             await clipboard.SetTextAsync(string.IsNullOrEmpty(title) ? text : $"{title}\n{text}");
-            ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CopiedToClipboard, IsAlarm = false, OnClick = ShowMainWindow });
+            await ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CopiedToClipboard, IsAlarm = false, OnClick = ShowMainWindow });
         });
 
     public void OpenSoundsFolder()

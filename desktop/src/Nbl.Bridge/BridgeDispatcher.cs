@@ -99,7 +99,7 @@ public sealed class BridgeDispatcher(
                 }
             case "nbl:notify":
                 if (_host is null) return null;
-                _host.ShowNotification(new ToastOptions
+                await _host.ShowNotification(new ToastOptions
                 {
                     Id = JsonExtensions.GetStringOrNumber(req["id"]) ?? Guid.NewGuid().ToString(),
                     Title = req["title"]?.GetValue<string>() ?? "NonBlockingLife",

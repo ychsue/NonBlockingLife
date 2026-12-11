@@ -62,7 +62,7 @@ public partial class App : Application
                 single.ShowRequested += payload => Dispatcher.UIThread.Post(() => HandleProtocol(payload, options, window, timers, host));
 
             _powerManager = new WindowsPowerManager(
-                () => CheckAlarmsAndTimers(alarms, timers, host, afterResume: true));
+                async () => await CheckAlarmsAndTimers(alarms, timers, host, afterResume: true));
             desktop.Exit += (_, _) =>
             {
                 _alarmTimer?.Stop();
@@ -72,7 +72,8 @@ public partial class App : Application
 
             if (!BridgeDispatcher.IsFlatpak)
                 SetupTray(desktop, window, host);
-            StartAlarmTimer(alarms, timers, host);
+            Dispatcher.UIThread.Post(async () => await StartAlarmTimer(alarms, timers, host));
+            // StartAlarmTimer(alarms, timers, host);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -129,20 +130,20 @@ public partial class App : Application
                     autoStart.IsChecked = !want;
                 }
                 if (autoStart.IsChecked != want)
-                    host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotSetAutoStart, IsAlarm = false });
+                    await host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotSetAutoStart, IsAlarm = false });
             };
         }
         else
         {
             try { autoStart.IsChecked = AutoStart.IsEnabled(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            autoStart.Click += (_, _) =>
+            autoStart.Click += async (_, _) =>
             {
                 try { AutoStart.SetEnabled(autoStart.IsChecked); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     autoStart.IsChecked = !autoStart.IsChecked;
-                    host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotSetAutoStart, IsAlarm = false });
+                    await host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotSetAutoStart, IsAlarm = false });
                 }
             };
         }
@@ -153,7 +154,7 @@ public partial class App : Application
         };
         try { protocol.IsChecked = ProtocolRegistration.IsRegistered(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        protocol.Click += (_, _) =>
+        protocol.Click += async (_, _) =>
         {
             try
             {
@@ -163,7 +164,7 @@ public partial class App : Application
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 protocol.IsChecked = !protocol.IsChecked;
-                host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotRegisterProtocol, IsAlarm = false });
+                await host.ShowNotification(new ToastOptions { Title = "NonBlockingLife", Body = L10n.CannotRegisterProtocol, IsAlarm = false });
             }
         };
         var stopSounds = new NativeMenuItem(L10n.TrayStopAlarmsTitle);
@@ -203,15 +204,15 @@ public partial class App : Application
         TrayIcon.SetIcons(this, new TrayIcons { tray });
     }
 
-    private void StartAlarmTimer(AlarmScheduler alarms, TimerService timers, DesktopHost host)
+    private async Task StartAlarmTimer(AlarmScheduler alarms, TimerService timers, DesktopHost host)
     {
         _alarmTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _alarmTimer.Tick += (_, _) => CheckAlarmsAndTimers(alarms, timers, host);
+        _alarmTimer.Tick += async (_, _) => await CheckAlarmsAndTimers(alarms, timers, host);
         _alarmTimer.Start();
-        CheckAlarmsAndTimers(alarms, timers, host);
+        await CheckAlarmsAndTimers(alarms, timers, host);
     }
 
-    private void CheckAlarmsAndTimers(
+    private async Task CheckAlarmsAndTimers(
         AlarmScheduler alarms,
         TimerService timers,
         DesktopHost host,
@@ -222,13 +223,13 @@ public partial class App : Application
         {
             var key = "alarm:" + due.Key;
             _audio.Start(key, SoundLibrary.Resolve(due.Sound));
-            host.ShowNotification(new ToastOptions { Title = "⏰ NonBlockingLife", Body = due.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
+            await host.ShowNotification(new ToastOptions { Title = "⏰ NonBlockingLife", Body = due.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
         }
         foreach (var t in timers.TakeFinished(now))
         {
             var key = "timer:" + t.Id;
             _audio.Start(key, SoundLibrary.Resolve(t.Sound));
-            host.ShowNotification(new ToastOptions { Title = "⏳ " + L10n.TimerFinished, Body = t.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
+            await host.ShowNotification(new ToastOptions { Title = "⏳ " + L10n.TimerFinished, Body = t.Label, IsAlarm = true, OnClosed = () => _audio.Stop(key) });
         }
 
         if (afterResume)
