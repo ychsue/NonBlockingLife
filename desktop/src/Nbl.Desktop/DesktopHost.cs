@@ -14,7 +14,9 @@ public sealed class DesktopHost : IDesktopHost
     private XdgNotificationService? _notificationService;
     private readonly Dictionary<string, Action> _notificationActions = [];
     private readonly Dictionary<string, HashSet<string>> _notificationActionIds = [];
+    private readonly Dictionary<string, Action> _exportedNotificationActions = [];
     private readonly object _notificationActionsGate = new();
+    private FreedesktopApplicationService? _applicationService;
 
     public NotificationMode NotificationMode { get; private set; } = NotificationMode.Auto;
 
@@ -32,12 +34,56 @@ public sealed class DesktopHost : IDesktopHost
         {
             _notificationService = new XdgNotificationService();
             _notificationService.ActionInvoked += HandlePortalAction;
+
+            _applicationService = new FreedesktopApplicationService(
+                ActivateExportedAction,
+                ShowMainWindow,
+                uris =>
+                {
+                    if (uris.Count > 0 && Uri.TryCreate(uris[0], UriKind.Absolute, out var uri))
+                        OpenExternal(uri);
+                    else
+                        ShowMainWindow();
+                });
+            _ = InitializeApplicationServiceAsync(_applicationService);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine($"[nbl] XDG notification portal unavailable: {ex.Message}");
             _notificationService = null;
         }
+    }
+
+    private static async Task InitializeApplicationServiceAsync(FreedesktopApplicationService service)
+    {
+        try
+        {
+            await service.EnsureInitializedAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[nbl] D-Bus application service unavailable: {ex.Message}");
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_applicationService is not null)
+            await _applicationService.DisposeAsync().ConfigureAwait(false);
+        if (_notificationService is IAsyncDisposable disposable)
+            await disposable.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private bool ActivateExportedAction(string action)
+    {
+        Action? callback;
+        lock (_notificationActionsGate)
+        {
+            _exportedNotificationActions.TryGetValue(action, out callback);
+        }
+        if (callback is null) return false;
+        Dispatcher.UIThread.Post(callback);
+        return true;
     }
 
     public void SetNotificationMode(NotificationMode mode)
@@ -122,6 +168,8 @@ public sealed class DesktopHost : IDesktopHost
                 lock (_notificationActionsGate)
                 {
                     _notificationActions[actionId] = action.OnInvoked;
+                    if (action.Id.StartsWith("app.", StringComparison.Ordinal))
+                        _exportedNotificationActions[action.Id] = action.OnInvoked;
                 }
                 actionIds.Add(actionId);
                 actions.Add(new NotificationButtonSpec(action.Label, actionId));

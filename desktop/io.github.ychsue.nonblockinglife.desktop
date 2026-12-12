@@ -7,3 +7,4 @@ Exec=io.github.ychsue.nonblockinglife %u
 Categories=Office;Utility;
 Terminal=false
 MimeType=x-scheme-handler/nonblockinglife;
+DBusActivatable=true

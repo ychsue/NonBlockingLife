@@ -68,6 +68,7 @@ public partial class App : Application
                 _alarmTimer?.Stop();
                 _powerManager?.Dispose();
                 _powerManager = null;
+                _ = host.DisposeAsync();
             };
 
             if (!BridgeDispatcher.IsFlatpak)
@@ -231,8 +232,8 @@ public partial class App : Application
                 OnClosed = () => _audio.Stop(key),
                 Actions =
                 [
-                    new ToastAction("open", L10n.OpenClockMenuItem, () => host.ShowClockWindow(1)),
-                    new ToastAction("stop", L10n.StopSoundsMenuItem, () => _audio.Stop(key))
+                    new ToastAction("app.open-clock", L10n.OpenClockMenuItem, () => host.ShowClockWindow(1)),
+                    new ToastAction("app.stop-sounds", L10n.StopSoundsMenuItem, () => _audio.Stop(key))
                 ]
             });
         }
@@ -248,8 +249,8 @@ public partial class App : Application
                 OnClosed = () => _audio.Stop(key),
                 Actions =
                 [
-                    new ToastAction("open", L10n.OpenClockMenuItem, () => host.ShowClockWindow(1)),
-                    new ToastAction("stop", L10n.StopSoundsMenuItem, () => _audio.Stop(key))
+                    new ToastAction("app.open-clock", L10n.OpenClockMenuItem, () => host.ShowClockWindow(1)),
+                    new ToastAction("app.stop-sounds", L10n.StopSoundsMenuItem, () => _audio.Stop(key))
                 ]
             });
         }

@@ -64,3 +64,171 @@
 
 ## [2026-12-11] ychsue補充
 對了，有個怪現象，那就是當我按 SystemNotification 的按鈕，比方停止音效，他的滑鼠游標會變成一直在轉圈圈的樣子，恐怕有持續1分鐘，這期間無論我做什麼，他都是那個樣子，請問您知道原因嗎？
+
+## [2026-12-12] org.freedesktop.Application DBus Service
+
+- 已確認啟動中的 App 沒有註冊 `io.github.ychsue.nonblockinglife` session bus name。
+- 已加入 `FreedesktopApplicationService`，讓 VSCode/debug 與一般 Linux 執行都在啟動後註冊同名 D-Bus service。
+- 已實作 `org.freedesktop.Application` 的 `Activate`、`Open` 與 `ActivateAction`。
+- Portal action 已改用 `app.open-clock` 與 `app.stop-sounds`。
+- `.desktop` 已加入 `DBusActivatable=true`。
+- Flatpak manifest 已加入 `--own-name=io.github.ychsue.nonblockinglife`，並安裝 `io.github.ychsue.nonblockinglife.service`。
+- Desktop 專案建置成功；直接執行測試時已確認 `busctl --user list` 可看到 `io.github.ychsue.nonblockinglife`。
+
+## [2026-12-12] ychsue 其他補充 (改了後，雖然dbus 看得到，也能用DBus 打開他，但是，無論是否為 flatpak 都一樣會出現 busy cursor)
+```bash
+busctl --user list | grep io.github.ychsue.nonblockinglife
+busctl --user call io.github.ychsue.nonblockinglife \
+  /io/github/ychsue/nonblockinglife \
+  org.freedesktop.Application Activate \
+  'a{sv}' 0
+```
+
+## [2026-12-12] MAI Code 2 補充
+
+既然 bus 名稱存在、但 busy 仍持續，下一步會把精力放在判斷「D-Bus action 有否實際觸發」，而不是再加更多啟動鏈。先補最小可觀察日誌並檢查目前 callback 是否重複。
+
+
+目前 bus 名稱已存在，但這只能證明 App 可被 D-Bus 找到，不能證明 GNOME 收到或使用 activation token。我先找 Avalonia/Wayland 是否已有可用的 activation API，再決定是否值得補原生交握。
+
+搜尋 `Activation|activation|Startup|StartupNotify|xdg_activation|ActivationToken`
+
+Ran terminal command: ldconfig -p | rg 'libwayland-client|libgtk-4|libgtk-3|libx11'
+
+搜尋 `TryGetPlatformHandle|IPlatformHandle|Handle`
+
+搜尋網頁以查找 `Avalonia 12 Wayland activation token xdg_activation_v1 TopLevel PlatformHandle`
+Completed with input: {
+  "query": "Avalonia 12 Wayland activation token xdg_activation_v1 TopLevel PlatformHandle"
+}
+
+搜尋網頁以查找 `Avalonia Linux Activate window xdg activation Wayland`
+Completed with input: {
+  "query": "Avalonia Linux Activate window xdg activation Wayland"
+}
+
+搜尋網頁以查找 `GNOME notification action busy cursor activation token xdg portal not consumed`
+Completed with input: {
+  "query": "GNOME notification action busy cursor activation token xdg portal not consumed"
+}
+
+搜尋網頁以查找 `xdg-desktop-portal-gnome notification action app.Activate activation-token bu...`
+Completed with input: {
+  "query": "xdg-desktop-portal-gnome notification action app.Activate activation-token busy cursor"
+}
+
+搜尋網頁以查找 `xdg-desktop-portal-gnome Activation failure bus_name assertion notification a...`
+Completed with input: {
+  "query": "xdg-desktop-portal-gnome Activation failure bus_name assertion notification app_id"
+}
+
+搜尋網頁以查找 `Mutter startup notification idle busy cursor action notification portal`
+Completed with input: {
+  "query": "Mutter startup notification idle busy cursor action notification portal"
+}
+
+搜尋網頁以查找 `Gnome notification button cursor waiting startup sequence`
+Completed with input: {
+  "query": "Gnome notification button cursor waiting startup sequence"
+}
+
+搜尋網頁以查找 `org.gnome.Shell.Notification action button busy pointer`
+Completed with input: {
+  "query": "org.gnome.Shell.Notification action button busy pointer"
+}
+
+搜尋網頁以查找 `GNOME notification action cursor wait 60 seconds portal`
+Completed with input: {
+  "query": "GNOME notification action cursor wait 60 seconds portal"
+}
+
+搜尋網頁以查找 `xdg activation after notification action desktop shell token`
+Completed with input: {
+  "query": "xdg activation after notification action desktop shell token"
+}
+
+搜尋網頁以查找 `XDG activation GTK gdk_surface_request_layout GNOME busy`
+Completed with input: {
+  "query": "XDG activation GTK gdk_surface_request_layout GNOME busy"
+}
+
+搜尋網頁以查找 `gdk_notify_startup_complete gtk no longer supported Wayland`
+Completed with input: {
+  "query": "gdk_notify_startup_complete gtk no longer supported Wayland"
+}
+
+搜尋網頁以查找 `GTK4 xdg_activation_v1 token activation surface`
+Completed with input: {
+  "query": "GTK4 xdg_activation_v1 token activation surface"
+}
+
+搜尋網頁以查找 `libwayland xdg_activation_v1 activate token surface C`
+Completed with input: {
+  "query": "libwayland xdg_activation_v1 activate token surface C"
+}
+
+搜尋網頁以查找 `GNOME startup notification cancel gdk_notify_startup_complete`
+Completed with input: {
+  "query": "GNOME startup notification cancel gdk_notify_startup_complete"
+}
+
+搜尋網頁以查找 `Mutter startup notification timeout 60 seconds action invoked`
+Completed with input: {
+  "query": "Mutter startup notification timeout 60 seconds action invoked"
+}
+
+搜尋網頁以查找 `desktop file DBusActivatable org.freedesktop.Application action activation no...`
+Completed with input: {
+  "query": "desktop file DBusActivatable org.freedesktop.Application action activation notification"
+}
+
+搜尋網頁以查找 `org.freedesktop.Application ActivateAction D-Bus notification app prefix`
+Completed with input: {
+  "query": "org.freedesktop.Application ActivateAction D-Bus notification app prefix"
+}
+
+搜尋網頁以查找 `Xdg portal notification app.action exported ActivateAction platform-data`
+Completed with input: {
+  "query": "Xdg portal notification app.action exported ActivateAction platform-data"
+}
+
+搜尋網頁以查找 `portal notification app.open action not ActivateAction GNOME source`
+Completed with input: {
+  "query": "portal notification app.open action not ActivateAction GNOME source"
+}
+
+工具執行失敗: MCP server 'github-mcp-server': MCP request failed: Transport send error: Client error: HTTP 429 Too Many Requests: too many requests
+
+
+結論已明確：**D-Bus service 與 `app.*` action 都不是這個 busy cursor 的修復方法。**
+
+Ubuntu GNOME 26.04 的行為已被社群與 Bug 報告描述：
+
+- [Ubuntu Bug #2146345](https://bugs.launchpad.net/ubuntu/+source/gnome-shell/+bug/2146345)
+- [Brave notification activation issue](https://github.com/brave/brave-browser/issues/58564)
+- [Avalonia Wayland activate no-op issue](https://github.com/AvaloniaUI/Avalonia/issues/21943)
+
+根因不是您的 callback：
+
+- GNOME/Mutter 建立 activation/startup sequence。
+- App 沒有透過 `xdg_activation_v1.activate(token, surface)` 消耗 token。
+- App 沒有正確回報視窗 ready。
+- Ubuntu 26.04 會讓 busy cursor 保持到 timeout，而不是正常提前取消。
+- Avalonia 12 目前原生 Wayland 的 `Window.Activate()` 沒有實作 `xdg-activation-v1`，因此後續工作不在您的 .NET callback 層可完全補齊。
+
+建議將目前 exported action 實驗視為失敗並回復：
+
+- Portal action 名稱改回普通 action。
+- 暫時移除 `app.*`、`DBusActivatable=true` 與專用 Flatpak `.service`。
+- 保留 notification 顯示，不提供 Portal action buttons。
+- Open/Stop 等互動留給 Custom Toast。
+- D-Bus service可以保留作未來用途，但不要綁入通知 action 解法。
+
+下一個最小驗證：
+
+1. System mode送出完全沒有 `buttons` 的 Portal notification。
+2. 按 notification 本身或等待它消失。
+3. 如果 busy cursor 消失，就證實根因是 GNOME 對任何 Portal button activation 的 startup token handling。
+4. 之後讓 Custom Toast負責互動按鈕；Portal只負責系統通知顯示。
+
+不建議繼續嘗試 activation token，因為Avalonia 原生 Wayland 尚未實作該協定，而且 bus service 與 app prefix 已經用實測證明無效。

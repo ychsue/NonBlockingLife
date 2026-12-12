@@ -1,5 +1,8 @@
 # Journal
 
+## [2026-12-12] 這個 commit 可能未來可以忽略，看情況，因為多了個 FreeDesktopApplicationService.cs 來處理 Freedesktop 的應用程式服務。
+雖然DBus 通，但是按 Action center Notification 的按鈕 還是 busy cursor
+
 ## [2026-12-11] 加上 XdgNotificationService 
 需要測試一下使用體會一陣子
 [16:32] 目前都很好，只差按了 SystemNotification 的按鈕後，游標會變成迴圈樣一段將近一分鐘的時間。
