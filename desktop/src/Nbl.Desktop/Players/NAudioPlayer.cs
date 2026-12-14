@@ -1,4 +1,6 @@
 using Nbl.Bridge;
+using NAudio.Wave;
+using System.Runtime.CompilerServices;
 
 namespace Nbl.Desktop.Players;
 

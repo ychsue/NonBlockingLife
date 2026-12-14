@@ -1,5 +1,6 @@
 using LibVLCSharp.Shared;
 using Nbl.Bridge;
+using System.Runtime.CompilerServices;
 
 namespace Nbl.Desktop.Players;
 

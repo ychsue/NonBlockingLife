@@ -1,5 +1,8 @@
 # Journal
 
+## [2026-12-14] 暫時設定desktop版本至 3.3.2，Windows 11 端對齊完畢
+1. 這裡在Windows 11 上測試，在加上一些修改後，看來 Windows 11 系統沒受到影響，準備再回去 Linux 搞定剩下的
+
 ## [2026-12-12] 這個 commit 可能未來可以忽略，看情況，因為多了個 FreeDesktopApplicationService.cs 來處理 Freedesktop 的應用程式服務。
 雖然DBus 通，但是按 Action center Notification 的按鈕 還是 busy cursor
 
