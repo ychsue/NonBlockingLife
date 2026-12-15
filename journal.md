@@ -1,5 +1,7 @@
 # Journal
 
+## [2026-12-15] desktop v3.2.2 已經在 Windows 和 Linux 簡單測試，也將.yml 配置檔同步更新。
+
 ## [2026-12-14] 暫時設定desktop版本至 3.3.2，Windows 11 端對齊完畢
 1. 這裡在Windows 11 上測試，在加上一些修改後，看來 Windows 11 系統沒受到影響，準備再回去 Linux 搞定剩下的
 

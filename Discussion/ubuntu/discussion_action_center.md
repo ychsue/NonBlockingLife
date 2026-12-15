@@ -232,3 +232,15 @@ Ubuntu GNOME 26.04 的行為已被社群與 Bug 報告描述：
 4. 之後讓 Custom Toast負責互動按鈕；Portal只負責系統通知顯示。
 
 不建議繼續嘗試 activation token，因為Avalonia 原生 Wayland 尚未實作該協定，而且 bus service 與 app prefix 已經用實測證明無效。
+
+---
+好，保留現在的 FreedesktopApplicationService 與 D-Bus 設定也合理。
+
+目前可以記錄為：
+
+- Portal button 仍可能觸發 Ubuntu GNOME busy cursor。
+- bus name 與 org.freedesktop.Application 已能正常運作。
+- D-Bus 實作仍有正向價值，未來桌面改善或其他 Linux 後端可能受益。
+- 暫時不因 Ubuntu 特定行為移除既有程式。
+
+辛苦您協助測試，這已經是有用的保留紀錄。
