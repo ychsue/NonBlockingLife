@@ -62,10 +62,6 @@ export async function getTaskWarningNote(
   return "";
 }
 
-export function canEditTaskWarningNote(item: SelectionCacheItem): boolean {
-  return ["Task_Pool", "Scheduled", "ICS_Event"].includes(item.source ?? "");
-}
-
 export async function saveTaskWarningNote(
   item: SelectionCacheItem,
   note: string,

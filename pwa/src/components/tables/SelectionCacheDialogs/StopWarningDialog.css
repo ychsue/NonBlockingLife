@@ -1,0 +1,40 @@
+.stop-warning-reveal {
+  animation: stop-warning-reveal 720ms ease-out both;
+}
+
+.stop-warning-delay-1 {
+  animation-delay: 360ms;
+}
+
+.stop-warning-delay-2 {
+  animation-delay: 720ms;
+}
+
+.stop-warning-actions {
+  animation-delay: 1240ms;
+}
+
+.stop-warning-card {
+  border: 1px solid rgb(253 230 138);
+  border-radius: 0.75rem;
+  background: rgb(255 251 235);
+  padding: 1rem;
+}
+
+@keyframes stop-warning-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stop-warning-reveal {
+    animation: none;
+  }
+}

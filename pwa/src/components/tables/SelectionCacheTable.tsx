@@ -55,13 +55,13 @@ import {
 import { useMarkdown } from "../../hooks/useMarkdown";
 import { ExternalA } from "../ExternalA";
 import {
-  canEditTaskWarningNote,
   getLifeGoalText,
   getTaskWarningNote,
   saveLifeGoalText,
   saveTaskWarningNote,
   shouldShowStopWarning,
 } from "../../utils/stopWarning";
+import { StopWarningDialog } from "./SelectionCacheDialogs/StopWarningDialog";
 
 const DEV_CLIENT_ID = "dev-selection-cache";
 const columnHelper = createColumnHelper<SelectionCacheItem>();
@@ -416,15 +416,17 @@ export function SelectionCacheTable() {
     }
   };
 
-  const saveStopWarning = async (): Promise<boolean> => {
+  const saveStopWarning = async (goal: string, note: string): Promise<boolean> => {
     if (!stopWarningCandidate || stopWarningSaving) return false;
 
     setStopWarningSaving(true);
     try {
       await Promise.all([
-        saveLifeGoalText(stopWarningGoal),
-        saveTaskWarningNote(stopWarningCandidate, stopWarningNote),
+        saveLifeGoalText(goal),
+        saveTaskWarningNote(stopWarningCandidate, note),
       ]);
+      setStopWarningGoal(goal);
+      setStopWarningNote(note);
       setWarning("");
       return true;
     } catch (error) {
@@ -436,17 +438,19 @@ export function SelectionCacheTable() {
     }
   };
 
-  const handleSaveStopWarning = async () => {
-    const saved = await saveStopWarning();
+  const handleSaveStopWarning = async (goal: string, note: string) => {
+    const saved = await saveStopWarning(goal, note);
     if (saved) setStopWarningCandidate(null);
+    return saved;
   };
 
-  const handleContinueStopWarning = async () => {
+  const handleContinueStopWarning = async (goal: string, note: string) => {
     const candidate = stopWarningCandidate;
-    if (!candidate || !(await saveStopWarning())) return;
+    if (!candidate || !(await saveStopWarning(goal, note))) return false;
 
     setStopWarningCandidate(null);
     openStartTaskDialog(candidate.taskId);
+    return true;
   };
 
   const parseRecordDurationInput = (
@@ -1079,111 +1083,28 @@ export function SelectionCacheTable() {
         </div>
       </BaseDialog>
 
-      <BaseDialog
+      <StopWarningDialog
         isOpen={!!stopWarningCandidate && !!!globalDialogConfig}
+        taskTitle={
+          stopWarningCandidate?.title ?? stopWarningCandidate?.taskId ?? ""
+        }
+        goal={stopWarningGoal}
+        note={stopWarningNote}
+        noteEditable={
+          !!stopWarningCandidate &&
+          ["Task_Pool", "Scheduled", "ICS_Event"].includes(
+            stopWarningCandidate.source ?? "",
+          )
+        }
+        loading={stopWarningLoading}
+        saving={stopWarningSaving}
+        error={warning}
         onClose={() => {
           if (!stopWarningSaving) setStopWarningCandidate(null);
         }}
-      >
-        <div className="rounded-lg bg-white p-6 shadow-lg">
-          <div className="mb-4 flex items-center">
-            <span className="mr-2 text-2xl text-red-600">⛔</span>
-            <h2 className="text-lg font-bold text-gray-900">
-              {t("stopWarning.title")}
-            </h2>
-          </div>
-
-          {stopWarningLoading ? (
-            <div className="py-8 text-center text-sm text-gray-500">
-              {t("stopWarning.loading")}
-            </div>
-          ) : (
-            <>
-              <p className="mb-4 text-sm text-gray-600">
-                {t("stopWarning.description", {
-                  task:
-                    stopWarningCandidate?.title ??
-                    stopWarningCandidate?.taskId ??
-                    "",
-                })}
-              </p>
-
-              <div className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="stop_warning_goal"
-                    className="mb-1 block text-sm font-semibold text-gray-800"
-                  >
-                    {t("stopWarning.goalLabel")}
-                  </label>
-                  <textarea
-                    id="stop_warning_goal"
-                    value={stopWarningGoal}
-                    onChange={(event) => setStopWarningGoal(event.target.value)}
-                    onBlur={handleDialogTextFieldInteractionEnd}
-                    className="w-full rounded border border-amber-300 px-3 py-2 focus:border-amber-500 focus:outline-none"
-                    rows={4}
-                    placeholder={t("stopWarning.goalPlaceholder")}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="stop_warning_note"
-                    className="mb-1 block text-sm font-semibold text-gray-800"
-                  >
-                    {t("stopWarning.noteLabel")}
-                  </label>
-                  <textarea
-                    id="stop_warning_note"
-                    value={stopWarningNote}
-                    onChange={(event) => setStopWarningNote(event.target.value)}
-                    onBlur={handleDialogTextFieldInteractionEnd}
-                    disabled={
-                      !stopWarningCandidate ||
-                      !canEditTaskWarningNote(stopWarningCandidate)
-                    }
-                    className="w-full rounded border border-amber-300 px-3 py-2 focus:border-amber-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
-                    rows={3}
-                    placeholder={t("stopWarning.notePlaceholder")}
-                  />
-                </div>
-              </div>
-
-              {warning && (
-                <p className="mt-3 text-sm text-red-600">{warning}</p>
-              )}
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={stopWarningSaving}
-                  onClick={() => setStopWarningCandidate(null)}
-                  className="flex-1 rounded border border-gray-300 px-4 py-2 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  {t("stopWarning.cancelBtn")}
-                </button>
-                <button
-                  type="button"
-                  disabled={stopWarningSaving}
-                  onClick={() => void handleSaveStopWarning()}
-                  className="flex-1 rounded border border-amber-300 px-4 py-2 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
-                >
-                  {t("stopWarning.saveBtn")}
-                </button>
-                <button
-                  type="button"
-                  disabled={stopWarningSaving}
-                  onClick={() => void handleContinueStopWarning()}
-                  className="w-full rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-50"
-                >
-                  {t("stopWarning.continueBtn")}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </BaseDialog>
+        onSave={handleSaveStopWarning}
+        onContinue={handleContinueStopWarning}
+      />
 
       {/* 開始任務對話框 */}
       <BaseDialog
