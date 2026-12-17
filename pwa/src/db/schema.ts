@@ -2,7 +2,8 @@ import { Dexie, type Table } from "dexie";
 
 export interface GlobalSettingItem {
   key: string; // 設定項的唯一鍵
-  value?: string | JSON; // 設定項的值
+  value?: unknown; // 設定項的值
+  updatedAt?: number;
 }
 
 export interface LogEntry {
