@@ -156,11 +156,10 @@ export function RuntimeWebDialog({
         </ExternalA>
         {/* 先disable linux的部分，因為還沒通過 */}
         <ExternalA
-          href="#"
+          href="https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife"
           className="flex items-center gap-2 p-3 rounded-lg border hover:bg-slate-50 transition-color  "
-          disabled
         >
-          🐧Linux (TODO)
+          🐧Linux
         </ExternalA>
         <h3 className="mb-3 font-semibold">{t("appleSeries")}</h3>
         <p>{t("appleSeriesNotAvailable")}
