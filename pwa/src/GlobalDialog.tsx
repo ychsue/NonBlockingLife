@@ -48,7 +48,7 @@ export const GlobalDialog = forwardRef<HTMLDialogElement>((props, ref) => {
       <div className="flex flex-col items-center">
         <h3
           className={
-            "w-full text-lg p-4 font-semibold mb-4 text-center" +
+            "w-full text-lg p-4 font-semibold mb-4 text-center " +
             (dialogConfig.type === "spiner"
               ? " bg-gray-100"
               : dialogConfig.type === "error"
@@ -62,7 +62,9 @@ export const GlobalDialog = forwardRef<HTMLDialogElement>((props, ref) => {
         >
           {dialogConfig.title}
         </h3>
-        <h4 className="mb-4 text-lg px-2">{dialogConfig.message}</h4>
+        <h4 className="mb-4 whitespace-pre-wrap text-lg px-2">
+          {dialogConfig.message}
+        </h4>
         {/* 防止按 Enter 重新整理頁面 */}
         {dialogConfig.type === "spiner" ? (
           <div className="spinner self-center"></div>
@@ -103,7 +105,7 @@ export const GlobalDialog = forwardRef<HTMLDialogElement>((props, ref) => {
                 </div>
               ))}
             {/* 動態 Actions */}
-            <div className="dialog-actions flex justify-end gap-2 mt-4">
+            <div className="dialog-actions flex flex-wrap justify-end gap-2 mt-4">
               {dialogConfig.actions.map((action) => (
                 <button
                   key={action.id}

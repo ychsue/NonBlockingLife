@@ -23,6 +23,7 @@ export interface Dashboard {
   title?: string;
   source?: string;
   notes?: string;
+  url?: string;   // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
   startAt?: number;
   endAt?: number;
   systemStatus?: string;
@@ -44,7 +45,7 @@ export interface InboxItem {
   title?: string;
   receivedAt?: number;
   updatedAt?: number;
-  url?: string;
+  url?: string;       // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
 }
 
 export interface TaskPoolItem {
@@ -61,7 +62,7 @@ export interface TaskPoolItem {
   totalSpentMins?: number;
   updatedAt?: number;
   note?: string;
-  url?: string;
+  url?: string;           // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
   deadline?: number;
 }
 
@@ -80,7 +81,7 @@ export interface ScheduledItem {
   note?: string;
   nextRun?: number;
   updatedAt?: number;
-  url?: string;
+  url?: string;         // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
   deadline?: number;
 }
 
@@ -145,7 +146,7 @@ export interface SelectionCacheItem {
   status?: string;
   totalMinsInPool?: number;
   focusTime?: number; // 任務的專注時長 (分鐘)
-  url?: string;
+  url?: string;       // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
   deadline?: number;
   usedTodayCount?: number;
 }
@@ -157,7 +158,7 @@ export interface MicroTaskItem {
   focusTime?: number;
   lastRunDate?: number;
   updatedAt?: number;
-  url?: string;
+  url?: string;       // 改成可以是 url, markdown 格式的n個連結 [...](url)xn  
   deadline?: number;
 }
 
@@ -186,7 +187,7 @@ export interface ResourceItem {
   title?: string;
   category?: string;
   receivedAt?: number;
-  url?: string;
+  url?: string;       // 改成可以是 url, markdown 格式的n個連結 [...](url)xn
   note?: string;
   updatedAt?: number;
 }

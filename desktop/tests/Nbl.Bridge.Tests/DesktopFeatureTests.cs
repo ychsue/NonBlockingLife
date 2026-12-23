@@ -173,10 +173,13 @@ public class PolicyAndAutoStartTests
     [InlineData("https://example.com/", true)]
     [InlineData("mailto:a@b.c", true)]
     [InlineData("ms-clock:timer?duration=60", true)]
+    [InlineData("vscode://file/C:/repo/task.md", true)]
+    [InlineData("googletranslate://translate?text=hello", true)]
     [InlineData("file:///C:/Windows/notepad.exe", false)]
     [InlineData("javascript:alert(1)", false)]
+    [InlineData("data:text/html,<h1>unsafe</h1>", false)]
     [InlineData("nonblockinglife://show-clock", false)]
-    public void ExternalUriPolicy_AllowsOnlyKnownSchemes(string uri, bool expected) =>
+    public void ExternalUriPolicy_AllowsCustomSchemesExceptBlockedOnes(string uri, bool expected) =>
         Assert.Equal(expected, ExternalUriPolicy.IsSafe(new Uri(uri)));
 
     [Fact]

@@ -54,6 +54,7 @@ import {
 } from "../../utils/icsAdapter";
 import { useMarkdown } from "../../hooks/useMarkdown";
 import { ExternalA } from "../ExternalA";
+import { TaskUrlList } from "../TaskUrlList";
 import {
   getLifeGoalText,
   getTaskWarningNote,
@@ -1009,6 +1010,12 @@ export function SelectionCacheTable() {
                 {runningTask.taskId}
                 {runningTask.title ? ` - ${runningTask.title}` : ""}
               </div>
+              {runningTask.url && (
+                <TaskUrlList
+                  value={runningTask.url}
+                  className="mt-3"
+                />
+              )}
               <div className="mt-3">
                 <label
                   htmlFor="note_end"

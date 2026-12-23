@@ -11,8 +11,9 @@ import {
   triggerShortcutTimer,
   getShortcutConfig,
   getDeviceType,
-  openExternalHref,
 } from "./shortcutUtils";
+import { chooseTaskUrl } from "./taskUrlUtils";
+import { openTaskUrl } from "./taskUrlUtils";
 import { useDialogStore } from "../store/dialogStore";
 import { parseToMinutes } from "./candidateUtils";
 import { useAppStore } from "../store/appStore";
@@ -122,6 +123,7 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
     title: candidate.title,
     source,
     notes: note,
+    url: candidate.url,
     startAt: now,
     systemStatus: "DOING",
     // store the planned deadline so the end flow can decide whether the timer was exceeded
@@ -192,12 +194,15 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
 
   const shouldOpenUrl =
     candidate.title?.includes("👉") && !!candidate.url?.trim();
+  const selectedTaskUrl = shouldOpenUrl
+    ? await chooseTaskUrl(candidate.url)
+    : null;
 
   if (plannedTimerMinutes > 0) {
     const shortcutConfig = getShortcutConfig("start");
     shortcutConfig.timerMinutes = plannedTimerMinutes;
-    if (shouldOpenUrl) {
-      shortcutConfig.url = candidate.url ?? "";
+    if (selectedTaskUrl) {
+      shortcutConfig.url = selectedTaskUrl;
     }
 
     if (shouldPromptForTimerStart(getDeviceType(), plannedTimerMinutes)) {
@@ -218,8 +223,8 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
               candidate.taskId,
               shortcutConfig,
             );
-          } else if (shouldOpenUrl) {
-            openExternalHref(candidate.url!, true);
+          } else if (selectedTaskUrl) {
+            void openTaskUrl(selectedTaskUrl, true);
           }
         });
     } else {
@@ -229,9 +234,9 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
         shortcutConfig,
       );
     }
-  } else if (shouldOpenUrl) {
+  } else if (selectedTaskUrl) {
     // 當沒有計時器時，直接開啟 URL
-    openExternalHref(candidate.url!, true);
+    void openTaskUrl(selectedTaskUrl, true);
   }
 
   return { status: "success", message: text("任務已成功開始") };
