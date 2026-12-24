@@ -48,3 +48,13 @@
 
 - モバイル版ではカード形式で表示され、デスクトップ版では表形式で表示されます
 - 検索はリアルタイムで行われ、Enter キーを押す必要はありません
+
+## URL 欄
+
+1 つの URL、または 1 行に 1 つの `[名前](URL)` を入力できます。複数リンクは選択して開くことができ、インストール済みアプリのカスタム scheme にも対応しています。名前にはプラットフォームや用途を記入してください。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

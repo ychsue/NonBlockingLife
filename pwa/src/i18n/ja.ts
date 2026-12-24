@@ -137,6 +137,8 @@ export const ja: TranslationMap = {
   'table.inbox.col.title': 'タイトル',
   'table.inbox.col.receivedAt': '受信日時',
   'table.inbox.col.url': 'URL',
+  'table.url.hint': '1 つの URL、または 1 行に 1 つの [名前](URL) を入力できます。複数ある場合は開くリンクを選択します。',
+  'table.url.placeholder': 'URL または [名前](URL)',
   'table.inbox.col.actions': '操作',
   'table.inbox.col.delete': '削除',
   'table.inbox.field.title': 'タイトル',

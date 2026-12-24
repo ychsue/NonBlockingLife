@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 20,
-      "versionName": "NBL-3.3.1",
+      "versionCode": 21,
+      "versionName": "NBL-3.3.3",
       "outputFile": "app-release.apk"
     }
   ],

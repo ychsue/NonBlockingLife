@@ -151,6 +151,8 @@ export const zhTW: TranslationMap = {
   'table.inbox.col.title':          '標題',
   'table.inbox.col.receivedAt':     '接收時間',
   'table.inbox.col.url':            'URL',
+  'table.url.hint':                  '可填單一 URL，或每行一個 [名稱](URL)；有多個連結時會先讓您選擇。',
+  'table.url.placeholder':           'URL 或 [名稱](URL)',
   'table.inbox.col.actions':        '操作',
   'table.inbox.col.delete':         '刪除',
   // EditDialog field labels

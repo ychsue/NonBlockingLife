@@ -54,3 +54,13 @@
 8. `回呼動作`: 就是活動鏈任務的對象，根據 `title` 來對應。
 9. `備註`: 任務的備註，可以記錄一些細節，或者是完成任務後的心得等等。
 10. `NextRun`: 下一次執行的時間點，這是由 `Cron` 計算出來的，或者是單次任務的設定時間點。 `Candidates` 裡面會根據 `NextRun` 的時間點來決定是否要出現這個任務了。
+
+## URL 欄位
+
+可填單一網址，或每行一個 `[名稱](URL)`。多個連結時會先讓您選擇，也支援已安裝 App 的自訂 scheme。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

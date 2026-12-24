@@ -16,7 +16,7 @@
 
 您覺得呢？請先討論即可。謝謝。
 
-## [2026-12-22] Copilot 實作摘要
+## [2026-12-22] Copilot (MAI Code 2)實作摘要
 
 已採用「PWA 解析與選擇，host 永遠只收到單一 URL」的方案：
 
@@ -41,3 +41,13 @@
 - PWA 的 URL parser 共 9 個測試通過。
 - PWA production build 通過。
 - Desktop policy 測試共 13 個通過。
+
+## [2026-12-23] Copilot 使用說明補強
+
+- Inbox、Task Pool、Scheduled、Micro Tasks、Resource 的桌面表格 URL 欄位改為可多行編輯。
+- URL 欄位保留 `URL` 名稱，placeholder 改成 `URL 或 [名稱](URL)`，避免誤導為僅能輸入 HTTP 網址。
+- EditDialog 在 URL 欄位下方加入三語提示，說明單一 URL 與每行一個 Markdown 連結的格式。
+- Inbox、Task Pool、Scheduled、Micro Tasks、Resource 與 Selection Cache 的中／英／日說明文件都加入格式範例及多連結行為。
+- Selection Cache 的說明另外補充：含有 👉 的任務在啟動多 URL 時會先選擇，結束任務對話框則可逐一開啟全部連結。
+
+---

@@ -20,8 +20,8 @@
     "path": "./android.keystore",
     "alias": "android"
   },
-  "appVersionName": "NBL-3.3.1",
-  "appVersionCode": 20,
+  "appVersionName": "NBL-3.3.3",
+  "appVersionCode": 21,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://ychsue.github.io/NonBlockingLife/manifest.webmanifest",
@@ -52,5 +52,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "NBL-3.3.1"
+  "appVersion": "NBL-3.3.3"
 }

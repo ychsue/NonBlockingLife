@@ -540,6 +540,7 @@ export function ScheduledTable() {
             <input
               className="w-full px-2 py-1 border rounded focus:outline-none focus:border-blue-500 min-w-3xs"
               value={value}
+              placeholder={t("table.url.placeholder")}
               readOnly={isReadOnly}
               onChange={(event) =>
                 updateLocalRow(taskId, { title: event.target.value })
@@ -930,8 +931,9 @@ export function ScheduledTable() {
 
           return (
             <div className="flex items-center gap-2">
-              <input
-                className="flex-1 px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+              <textarea
+                className="flex-1 resize-y px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+                rows={2}
                 value={value}
                 readOnly={isReadOnly}
                 onChange={(event) =>
@@ -1572,7 +1574,8 @@ export function ScheduledTable() {
             label: t("table.scheduled.field.url"),
             readOnly: editingItem?.isReadOnly ?? false,
             type: "text" as FieldType,
-            placeholder: "https://...",
+            placeholder: t("table.url.placeholder"),
+            helpText: t("table.url.hint"),
           },
           {
             name: "deadline",

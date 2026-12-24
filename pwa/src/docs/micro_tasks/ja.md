@@ -17,3 +17,13 @@
     2. コンピュータの場合、フォーカスが外れた時点で変更が即座に更新されます。
 4. 開始と終了：
    1. `Candidates` からタスクを選択して開始します。終了も `Candidates` 内で行い、その後 `Log` に記録されます。
+
+## URL 欄
+
+1 つの URL、または 1 行に 1 つの `[名前](URL)` を入力できます。複数リンクは選択して開くことができ、インストール済みアプリのカスタム scheme にも対応しています。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

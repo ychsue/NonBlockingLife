@@ -1,12 +1,16 @@
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
 import android.widget.Toast
 import kotlin.math.max
 
 object ClockActions {
     private const val DEFAULT_TIMER_SECONDS = 600
+    private const val DEFAULT_OPEN_URL_DELAY_MS = 500L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun showTimers(
         context: Context,
@@ -37,9 +41,12 @@ object ClockActions {
         skipUi: Boolean = true,
         title: String? = null,
         url: String? = null,
-        onOpenUrl: ((String) -> Unit)? = null
+        openUrlDelayMs: Long = DEFAULT_OPEN_URL_DELAY_MS,
+        onOpenUrl: ((String) -> Unit)? = null,
+        onComplete: (() -> Unit)? = null
     ) {
         val safeSeconds = durationSeconds.coerceAtLeast(0)
+        var timerLaunched = false
         try {
             val timerIntent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
                 putExtra(AlarmClock.EXTRA_LENGTH, safeSeconds)
@@ -49,12 +56,14 @@ object ClockActions {
                 if (!title.isNullOrBlank()) {
                     putExtra(AlarmClock.EXTRA_MESSAGE, title)
                 }
+                // 僅非 Activity Context 才加 NEW_TASK，避免時鐘 Activity 掛在呼叫端的 Task 內被覆蓋或打斷
                 if (context !is Activity) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
             if (timerIntent.resolveActivity(context.packageManager) != null) {
                 context.startActivity(timerIntent)
+                timerLaunched = true
             } else {
                 Toast.makeText(context, "No app available to set timer", Toast.LENGTH_SHORT).show()
             }
@@ -63,8 +72,20 @@ object ClockActions {
             Toast.makeText(context, "Failed to set timer", Toast.LENGTH_SHORT).show()
         }
 
-        if (!url.isNullOrBlank()) {
-            onOpenUrl?.invoke(url)
+        if (!url.isNullOrBlank() && onOpenUrl != null) {
+            // startActivity() 為非同步，skipUi=true 時保留短暫緩衝讓時鐘 App 先處理 Intent
+            val delayMs = if (timerLaunched && skipUi) openUrlDelayMs.coerceAtLeast(0L) else 0L
+            if (delayMs > 0L) {
+                mainHandler.postDelayed({
+                    onOpenUrl.invoke(url)
+                    onComplete?.invoke()
+                }, delayMs)
+            } else {
+                onOpenUrl.invoke(url)
+                onComplete?.invoke()
+            }
+        } else {
+            onComplete?.invoke()
         }
     }
 
@@ -78,6 +99,14 @@ object ClockActions {
             return max(0, seconds)
         } catch (e: NumberFormatException) {
             return DEFAULT_TIMER_SECONDS
+        }
+    }
+
+    fun parseSkipUi(rawSkipUi: String?, defaultValue: Boolean = true): Boolean {
+        return when (rawSkipUi?.trim()?.lowercase()) {
+            "true" -> true
+            "false" -> false
+            else -> defaultValue
         }
     }
 }

@@ -23,3 +23,15 @@ Quickly record your ideas and categorize them later.
 3. Edit:
     1. On mobile, swipe the item to the right to enter the edit screen, and press `Save` after making changes.
     2. On a computer, changes are updated as soon as the focus leaves the input field.
+
+## URL Field
+
+Enter one URL, or one Markdown link per line:
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```
+
+When multiple links are present, clicking `Open` lets you choose one. Use labels that describe the platform or purpose. Custom schemes from installed apps are supported.

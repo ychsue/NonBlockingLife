@@ -1,12 +1,12 @@
 package com.yescirculation.nonblockinglife
 
 import ClockActions.parseDurationSeconds
+import ClockActions.parseSkipUi
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import com.yescirculation.nonblockinglife.utils.toSafeAbsoluteUri
-import java.lang.Boolean.parseBoolean
 
 class ClockTriggerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,12 +19,15 @@ class ClockTriggerActivity : Activity() {
             val host = uri.host
             if ("show-clock" == host) {
                 launchShowTimers(uri)
+                finish()
             } else if ("set-timer" == host) {
                 launchSetTimer(uri)
+            } else {
+                finish()
             }
+        } else {
+            finish()
         }
-
-        finish()
     }
 
     private fun launchShowTimers(uri: Uri) {
@@ -32,16 +35,23 @@ class ClockTriggerActivity : Activity() {
     }
 
     private fun launchSetTimer(uri: Uri) {
-        
         ClockActions.setTimer(
             context = this,
             durationSeconds = parseDurationSeconds(uri.getQueryParameter("duration")),
-            skipUi = parseBoolean(uri.getQueryParameter("skipUi")),
+            skipUi = parseSkipUi(uri.getQueryParameter("skipUi")),
             title = uri.getQueryParameter("title"),
             url = uri.getQueryParameter("url"),
-            onOpenUrl = { openUrl(it) }
+            onOpenUrl = {
+                if (!isFinishing && !isDestroyed) {
+                    openUrl(it)
+                }
+            },
+            onComplete = {
+                if (!isFinishing && !isDestroyed) {
+                    finish()
+                }
+            }
         )
-
     }
 
     private fun openUrl(url: String?) {

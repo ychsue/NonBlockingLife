@@ -48,3 +48,13 @@ Click the **Delete** button on the right side of the table to delete the row ite
 
 - The mobile version will be displayed in card form, while the desktop version uses a table form
 - The search is performed in real-time, no need to press the Enter key
+
+## URL Field
+
+Enter one URL, or one `[label](URL)` per line. Multiple links will be offered for selection, and custom schemes from installed apps are supported. Labels should describe the platform or purpose.
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

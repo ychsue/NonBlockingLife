@@ -16,3 +16,13 @@
 3. Editing:
     1. On mobile, swipe right on the item to enter the edit screen, and press `Save` after making changes.
     2. On a computer, changes are updated as soon as the focus leaves the input field.
+
+## URL Field
+
+Enter a single URL or one Markdown link per line. When multiple links are present, clicking `Open` lets you choose one. Labels should describe the platform or purpose, and custom schemes from installed apps are supported.
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

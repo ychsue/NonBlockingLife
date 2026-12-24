@@ -152,6 +152,8 @@ export const en = {
   "table.inbox.col.title": "Title",
   "table.inbox.col.receivedAt": "Received At",
   "table.inbox.col.url": "URL",
+  "table.url.hint": "Enter one URL, or one [label](URL) per line. Multiple links will be offered for selection.",
+  "table.url.placeholder": "URL or [label](URL)",
   "table.inbox.col.actions": "Actions",
   "table.inbox.col.delete": "Delete",
   // EditDialog field labels

@@ -411,6 +411,7 @@ export function InboxTable() {
             <textarea
               className="w-full px-2 py-1 border rounded focus:outline-none focus:border-blue-500 min-w-3xs resize-none overflow-hidden"
               value={value}
+              placeholder={t("table.url.placeholder")}
               rows={1}
               onChange={(event) => {
                 event.target.style.height = "auto";
@@ -458,8 +459,9 @@ export function InboxTable() {
 
           return (
             <div className="flex items-center gap-2">
-              <input
-                className="flex-1 px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+              <textarea
+                className="flex-1 resize-y px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+                rows={2}
                 value={value}
                 onChange={(event) =>
                   updateLocalRow(taskId, { url: event.target.value })
@@ -664,7 +666,8 @@ export function InboxTable() {
             name: "url",
             label: t("table.inbox.field.url"),
             type: "text" as FieldType,
-            placeholder: "https://...",
+            placeholder: t("table.url.placeholder"),
+            helpText: t("table.url.hint"),
           },
         ]}
         onSave={handleEditSave}

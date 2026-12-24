@@ -1,6 +1,7 @@
 package com.yescirculation.nonblockinglife.bridge
 
 import ClockActions.parseDurationSeconds
+import ClockActions.parseSkipUi
 import android.content.ActivityNotFoundException
 import com.yescirculation.nonblockinglife.R
 import android.content.Context
@@ -28,7 +29,6 @@ import java.net.URL
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import com.yescirculation.nonblockinglife.utils.toSafeAbsoluteUri
-import java.lang.Boolean.parseBoolean
 
 class AndroidBridge (
     private val context: Context,
@@ -174,7 +174,7 @@ class AndroidBridge (
                 )
             } else if ("nbl:set-timer" == type) {
                 val duration = parseDurationSeconds(json.optString("duration", ""))
-                val skipUi = parseBoolean(json.optString("skipUi", "false"))
+                val skipUi = parseSkipUi(json.optString("skipUi", ""))
                 val title = json.optString("title", "")
                 val url = json.optString("url", "")
                 ClockActions.setTimer(
@@ -218,7 +218,7 @@ class AndroidBridge (
             ClockActions.setTimer(
                 context, 
                 durationSeconds = parseDurationSeconds(uri.getQueryParameter("duration")),
-                skipUi = parseBoolean(uri.getQueryParameter("skipUi")),
+                skipUi = parseSkipUi(uri.getQueryParameter("skipUi")),
                 title = uri.getQueryParameter("title"), 
                 url = uri.getQueryParameter("url"), 
                 onOpenUrl = {

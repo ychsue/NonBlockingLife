@@ -54,3 +54,13 @@ For example, after doing the laundry, the user is reminded to hang the clothes a
 8. `Callback`: The target of the activity chain task, corresponding to the `title`.
 9. `Note`: The note of the task, which can record some details or the experience after completing the task.
 10. `NextRun`: The next execution time, which is calculated by `Cron` or the set time of a one-time task. `Candidates` will determine whether to show this task based on the `NextRun` time.
+
+## URL Field
+
+Enter one URL, or one `[label](URL)` per line. Multiple links will be offered for selection, and custom schemes from installed apps are supported.
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

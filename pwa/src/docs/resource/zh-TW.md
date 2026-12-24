@@ -48,3 +48,13 @@
 
 - 移動版本會以卡片形式展示，桌面版本使用表格形式
 - 搜尋是實時進行的，無需按 Enter 鍵
+
+## URL 欄位
+
+可填單一網址，或每行一個 `[名稱](URL)`。多個連結時會先讓您選擇，也支援已安裝 App 的自訂 scheme。名稱建議寫清楚平台或用途。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

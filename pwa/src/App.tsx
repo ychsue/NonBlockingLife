@@ -130,7 +130,7 @@ export default function App() {
       "PWA Updated": "PWA Updated",
       "To New Version":
         `The update is version ${import.meta.env.__APP_VERSION__}` +
-        "\n\r**Please note**: You can also download it from Flathub, and when you choose to execute tasks marked with ⛔, a reminder will pop up to review your dreams and warnings, so you don't spend too much time on things you don't want to.",
+        "\n\r**Please note**: You can also download [this App](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife) from Flathub, and you can provide multiple URLs using markdown.",
       "openDialog.clockNotSelected.message":
         "Please select a clock app in the APP settings before setting an alarm.",
       "openDialog.exactAlarmPermission.title":
@@ -151,7 +151,7 @@ export default function App() {
       "PWA Updated": "PWA 已更新",
       "To New Version":
         `此次更新為${import.meta.env.__APP_VERSION__}` +
-        "\n\r**注意**：Flathub 上也可下載了，此外，當您選擇要執行有⛔標示的任務時，會先跳出一個回顧您的夢想與提醒的話語，免得花太多時間在自己不想花的地方。",
+        "\n\r**注意**：[Flathub 上](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife)也可下載了，此外，可以裡用markdown 給定多個 url。",
       "openDialog.clockNotSelected.title": "未選擇時鐘應用",
       "openDialog.clockNotSelected.message":
         "請先由APP設定選擇一個時鐘應用以設定鬧鐘。",
@@ -173,7 +173,7 @@ export default function App() {
       "PWA Updated": "PWA が更新されました",
       "To New Version":
         `今回の更新はバージョン ${import.meta.env.__APP_VERSION__} です` +
-        "\n\r**注意**：Flathub からもダウンロード可能です。また、⛔マークの付いたタスクを実行する際には、夢の振り返りと注意喚起のポップアップが表示されるため、望まないことに時間を費やしすぎないようにしてください。",
+        "\n\r**注意**：[Flathub 上](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife)もダウンロード可能です。また、複数の URL を markdown で指定できます。",
       "openDialog.clockNotSelected.title": "時計アプリが選択されていません",
       "openDialog.clockNotSelected.message":
         "アラームを設定する前に、APPの設定で時計アプリを選択してください。",

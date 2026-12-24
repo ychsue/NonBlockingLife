@@ -51,3 +51,15 @@
    3. If the interrupt is due to a sudden situation and you want to record it but can't think of a name, click the ⚡ button again to enter the interrupt task dialog.
    4. If you want to turn this interrupt into a task or state, click the 🔍 button, provide the name you want, and the system will find it for you. If it doesn't exist, a new task or state will be created.
    5. Therefore, interrupts can be used at any time.
+
+## Multiple URLs
+
+A task URL field can contain one URL or one `[label](URL)` per line. When a task with 👉 has multiple links, you will choose which one to open when starting it. The End Task dialog also lists all links for individual access.
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```
+
+Labels should describe the platform or purpose. Valid custom app schemes are supported, while explicitly dangerous schemes are blocked.

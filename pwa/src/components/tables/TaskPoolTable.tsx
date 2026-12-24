@@ -316,6 +316,7 @@ export function TaskPoolTable() {
             <input
               className="w-full px-2 py-1 border rounded focus:outline-none focus:border-blue-500 min-w-3xs"
               value={value}
+              placeholder={t("table.url.placeholder")}
               onChange={(event) =>
                 updateLocalRow(taskId, { title: event.target.value })
               }
@@ -530,8 +531,9 @@ export function TaskPoolTable() {
 
           return (
             <div className="flex items-center gap-2">
-              <input
-                className="flex-1 px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+              <textarea
+                className="flex-1 resize-y px-2 py-1 border rounded focus:outline-none focus:border-blue-500 text-xs"
+                rows={2}
                 value={value}
                 onChange={(event) =>
                   updateLocalRow(taskId, { url: event.target.value })
@@ -839,6 +841,8 @@ export function TaskPoolTable() {
             name: "url",
             label: t("table.taskPool.field.url"),
             type: "text" as FieldType,
+            placeholder: t("table.url.placeholder"),
+            helpText: t("table.url.hint"),
           },
           {
             name: "deadline",

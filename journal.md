@@ -1,7 +1,8 @@
 # Journal
 
-## [2026-12-23] 設定好 Multi-urls ，謝謝 MAI Code 2
-1. [ ] 說明要加上去
+## [2026-12-24] 設定好 Multi-urls ，(謝謝 MAI Code 2) 與 Android 計時器有時不出現的問題 (謝謝 Antigravity)
+1. 說明加上去了 (PWA v3.3.3)
+2. 在 Antigravity 的幫助下，修改了 Android 計時器有時不出現的問題
 
 ## [2026-12-20] 終於可以在 Flathub 上讓人下載了，所以更新一下到 PWA v3.3.2
 

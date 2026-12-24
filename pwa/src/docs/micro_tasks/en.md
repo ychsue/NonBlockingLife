@@ -17,3 +17,13 @@ Tasks that can be handled in short bursts of time. Once completed, they are mark
     2. On a computer, changes are updated immediately once focus is lost.
 4. Starting and Ending:
    1. Select a task from `Candidates` to start. Ending is also done in `Candidates`, and it will then be recorded in the `Log`.
+
+## URL Field
+
+Enter one URL, or one `[label](URL)` per line. Multiple links will be offered for selection, and custom schemes from installed apps are supported.
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

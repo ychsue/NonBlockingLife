@@ -42,6 +42,7 @@ interface DialogField {
   placeholder?: string;
   min?: number;
   max?: number;
+  helpText?: string;
 }
 
 interface EditDialogProps<T> {
@@ -522,6 +523,9 @@ export function EditDialog<T>({
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                 />
+              )}
+              {field.helpText && (
+                <p className="mt-1 text-xs text-gray-500">{field.helpText}</p>
               )}
             </section>
           ))}

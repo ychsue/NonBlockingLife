@@ -16,3 +16,13 @@
 3. 編輯：
     1. 手機的話，條目向右滑進入編輯畫面，改完後按`保存`即可
     2. 電腦上的話，改動完，focus一離開即更新完畢
+
+## URL 欄位
+
+可填單一網址，或每行一個 Markdown 連結，例如 `[Windows](vscode://file/C:/repo/task.md)`。多個連結時，點擊「開啟」會先讓您選擇。連結名稱建議寫清楚平台或用途；也支援已安裝 App 的自訂 scheme。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```

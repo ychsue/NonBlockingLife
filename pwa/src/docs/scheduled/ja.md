@@ -54,3 +54,13 @@
 8. `回呼動作`: アクティビティチェーンの対象タスクで、`title` によって対応します。
 9. `備註`: タスクの備考。詳細やタスク完了後の感想などを記録できます。
 10. `NextRun`: 次回実行の時間。これは `Cron` によって計算されるか、一度きりのタスクの設定時間です。`Candidates` では `NextRun` の時間に基づいて、このタスクを表示するかどうかが決まります。
+
+## URL 欄
+
+1 つの URL、または 1 行に 1 つの `[名前](URL)` を入力できます。複数リンクは選択して開くことができ、インストール済みアプリのカスタム scheme にも対応しています。
+
+```markdown
+[Windows](vscode://file/C:/repo/task.md)
+[Linux](vscode://file/home/user/repo/task.md)
+[Notion](https://www.notion.so/...)
+```
