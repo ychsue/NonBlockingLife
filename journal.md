@@ -1,5 +1,7 @@
 # Journal
 
+## [2026-12-26] 開始設計 health 模組
+
 ## [2026-12-24] 設定好 Multi-urls ，(謝謝 MAI Code 2) 與 Android 計時器有時不出現的問題 (謝謝 Antigravity)
 1. 說明加上去了 (PWA v3.3.3)
 2. 在 Antigravity 的幫助下，修改了 Android 計時器有時不出現的問題
