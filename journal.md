@@ -1,6 +1,7 @@
 # Journal
 
 ## [2026-12-26] 開始設計 health 模組
+[2026-12-29] [第一輪討論](Discussion/project/loop1/discussion_20261228_health_mvp_loop1_synthesis.md)
 
 ## [2026-12-24] 設定好 Multi-urls ，(謝謝 MAI Code 2) 與 Android 計時器有時不出現的問題 (謝謝 Antigravity)
 1. 說明加上去了 (PWA v3.3.3)
