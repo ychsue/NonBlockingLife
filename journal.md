@@ -1,5 +1,7 @@
 # Journal
 
+## [2026-12-30] 準備開始實作 health 模組 MVP
+
 ## [2026-12-26] 開始設計 health 模組
 [2026-12-29] [第一輪討論](Discussion/project/loop1/discussion_20261228_health_mvp_loop1_synthesis.md)
 
