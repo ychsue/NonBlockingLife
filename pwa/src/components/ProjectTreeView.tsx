@@ -54,8 +54,6 @@ export function ProjectTreeView({
   );
   const touchDragNodeIdRef = useRef<string | null>(null);
   const touchTargetNodeIdRef = useRef<string | null>(null);
-  const touchDropPositionRef =
-    useRef<"inside" | "before" | "after" | null>(null);
   const originalProjects = useRef<ProjectItem[]>([]);
 
   const projects = useAppStore((state) => state.projects);
@@ -130,18 +128,7 @@ export function ProjectTreeView({
 
     if (draggedNodeId === targetNodeId) return;
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const offsetY = e.clientY - rect.top;
-    const height = rect.height;
-
-    if (offsetY < height * 0.2) {
-      setDropPosition("before");
-    } else if (offsetY > height * 0.8) {
-      setDropPosition("after");
-    } else {
-      setDropPosition("inside");
-    }
-
+    setDropPosition("inside");
     setDragOverNodeId(targetNodeId);
   };
 
@@ -155,29 +142,9 @@ export function ProjectTreeView({
     await moveDraggedNode(targetNode);
   };
 
-  const updateDropTarget = (
-    target: HTMLElement,
-    clientY: number,
-    targetNodeId: string,
-  ) => {
-    if (draggedNodeId === targetNodeId) return;
-    const rect = target.getBoundingClientRect();
-    const offsetY = clientY - rect.top;
-    const position =
-      offsetY < rect.height * 0.2
-        ? "before"
-        : offsetY > rect.height * 0.8
-          ? "after"
-          : "inside";
-    touchDropPositionRef.current = position;
-    setDropPosition(position);
-    setDragOverNodeId(targetNodeId);
-  };
-
   const moveDraggedNode = async (
     targetNode: ProjectTreeNode,
     sourceNodeId = draggedNodeId,
-    position = dropPosition,
   ) => {
     if (!sourceNodeId || sourceNodeId === targetNode.id) {
       resetDragState();
@@ -193,13 +160,7 @@ export function ProjectTreeView({
       return;
     }
 
-    let newParentId: string | null = null;
-    if (position === "inside") {
-      newParentId = targetNode.id;
-    } else {
-      const targetProject = treeData.find((p) => p.id === targetNode.id);
-      newParentId = targetProject?.parentId ?? null;
-    }
+    const newParentId = targetNode.id;
 
     setCurrentProjects((prev) =>
       prev.map((project) =>
@@ -253,7 +214,7 @@ export function ProjectTreeView({
     event: React.PointerEvent<HTMLButtonElement>,
     nodeId: string,
   ) => {
-    if (event.pointerType === "mouse" || event.pointerType === "touch") return;
+    if (event.pointerType === "mouse") return;
     event.preventDefault();
     setDraggedNodeId(nodeId);
     touchDragNodeIdRef.current = nodeId;
@@ -268,19 +229,16 @@ export function ProjectTreeView({
   const handleTouchDragMove = (
     event: React.PointerEvent<HTMLButtonElement>,
   ) => {
-    if (
-      !touchDragNodeIdRef.current ||
-      event.pointerType === "mouse" ||
-      event.pointerType === "touch"
-    )
-      return;
+    if (!touchDragNodeIdRef.current || event.pointerType === "mouse") return;
     event.preventDefault();
     const target = document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>("[data-project-node-id]");
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-project-node-id]");
     const targetNodeId = target?.dataset.projectNodeId;
     if (target && targetNodeId) {
-          updateDropTarget(target, event.clientY, targetNodeId);
+      touchTargetNodeIdRef.current = targetNodeId;
+      setDropPosition("inside");
+      setDragOverNodeId(targetNodeId);
     }
   };
 
@@ -288,67 +246,19 @@ export function ProjectTreeView({
     event: React.PointerEvent<HTMLButtonElement>,
   ) => {
     const sourceNodeId = touchDragNodeIdRef.current;
-    if (
-      !sourceNodeId ||
-      event.pointerType === "mouse" ||
-      event.pointerType === "touch"
-    )
-      return;
+    if (!sourceNodeId || event.pointerType === "mouse") return;
     event.preventDefault();
-    const target = document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>("[data-project-node-id]");
-    const targetNodeId = target?.dataset.projectNodeId;
-    const targetNode = targetNodeId
-          ? findNodeById(targetNodeId, treeData)
-          : undefined;
-    if (targetNode) {
-      await moveDraggedNode(
-        targetNode,
-        sourceNodeId,
-        touchDropPositionRef.current,
-      );
-    }
-    else resetDragState();
-  };
-
-  const startNativeTouchDrag = (nodeId: string) => {
-    touchDragNodeIdRef.current = nodeId;
-    setDraggedNodeId(nodeId);
-    setDragOverNodeId(nodeId);
-  };
-
-  const moveNativeTouchDrag = (event: React.TouchEvent<HTMLButtonElement>) => {
-    if (!touchDragNodeIdRef.current) return;
-    const touch = event.touches[0];
-    if (!touch) return;
-    const target = document
-      .elementFromPoint(touch.clientX, touch.clientY)
-      ?.closest<HTMLElement>("[data-project-node-id]");
-    const targetNodeId = target?.dataset.projectNodeId;
-    if (target && targetNodeId) {
-      touchDropPositionRef.current = "inside";
-      touchTargetNodeIdRef.current = targetNodeId;
-      setDropPosition("inside");
-      setDragOverNodeId(targetNodeId);
-    }
-  };
-
-  const endNativeTouchDrag = async (
-    event: React.TouchEvent<HTMLButtonElement>,
-  ) => {
-    const sourceNodeId = touchDragNodeIdRef.current;
-    if (!sourceNodeId) return;
-    const targetNodeId = touchTargetNodeIdRef.current;
+    const targetNodeId =
+      touchTargetNodeIdRef.current ??
+      document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>("[data-project-node-id]")?.dataset
+        .projectNodeId;
     const targetNode = targetNodeId
       ? findNodeById(targetNodeId, treeData)
       : undefined;
     if (targetNode) {
-      await moveDraggedNode(
-        targetNode,
-        sourceNodeId,
-        "inside",
-      );
+      await moveDraggedNode(targetNode, sourceNodeId);
     } else {
       resetDragState();
     }
@@ -360,7 +270,6 @@ export function ProjectTreeView({
     setDropPosition(null);
     touchDragNodeIdRef.current = null;
     touchTargetNodeIdRef.current = null;
-    touchDropPositionRef.current = null;
   };
   //#endregion
 
@@ -407,6 +316,12 @@ export function ProjectTreeView({
         project.id === id ? { ...project, ...patch } : project,
       ),
     );
+  }
+
+  function moveProjectUpOneLevel(node: ProjectTreeNode) {
+    if (!node.parentId) return;
+    const parent = currentProjects.find((project) => project.id === node.parentId);
+    updateAProject(node.id, { parentId: parent?.parentId ?? null });
   }
 
   function deleteAProject(id: string) {
@@ -552,11 +467,8 @@ export function ProjectTreeView({
                 onPointerMove={handleTouchDragMove}
                 onPointerUp={handleTouchDragEnd}
                 onPointerCancel={resetDragState}
-                onTouchStart={() => startNativeTouchDrag(node.id)}
-                onTouchMove={moveNativeTouchDrag}
-                onTouchEnd={endNativeTouchDrag}
-                onTouchCancel={resetDragState}
-                className="touch-none cursor-grab select-none rounded px-1 text-lg leading-none text-gray-400 active:cursor-grabbing md:hidden"
+                style={{ touchAction: "none" }}
+                className="cursor-grab select-none rounded px-1 text-lg leading-none text-gray-400 active:cursor-grabbing md:hidden"
               >
                 ⠿
               </button>
@@ -603,6 +515,19 @@ export function ProjectTreeView({
             <div className="relative flex items-center gap-1 opacity-90 transition-opacity group-hover:opacity-100">
               {/* 1. 桌面端 (md 以上) */}
               <div className="hidden md:flex items-center gap-1">
+                {node.parentId && (
+                  <button
+                    type="button"
+                    title="移到上一層"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      moveProjectUpOneLevel(node);
+                    }}
+                    className="rounded px-1.5 py-1 text-sm text-gray-400 hover:bg-gray-200 hover:text-gray-700"
+                  >
+                    ↑
+                  </button>
+                )}
                 <button
                   type="button"
                   title="新增子專案"
@@ -657,7 +582,22 @@ export function ProjectTreeView({
 
                 {/* 點擊 ⋯ 彈出的輕量 Popover Menu */}
                 {activeMenuNodeId === node.id && (
-                  <div className="absolute right-0 top-8 z-30 w-28 rounded-lg bg-white p-1 shadow-lg ring-1 ring-black/10">
+                  <div className="absolute right-0 top-8 z-30 w-36 rounded-lg bg-white p-1 shadow-lg ring-1 ring-black/10">
+                    {node.parentId && (
+                      <button
+                        type="button"
+                        title="移到上一層"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          moveProjectUpOneLevel(node);
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-100"
+                      >
+                        <span className="w-4 text-center text-sm">↑</span>
+                        移到上一層
+                      </button>
+                    )}
                     <button
                       type="button"
                       title="新增子專案"
