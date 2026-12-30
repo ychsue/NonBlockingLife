@@ -1,0 +1,247 @@
+import "fake-indexeddb/auto";
+import { beforeEach, afterEach, describe, expect, it } from "vitest";
+import { applyChange } from "../changeLog.js";
+import {
+  addHealthObservation,
+  compareHealthObservations,
+  createHealthEpisode,
+  findActiveEpisodesByName,
+  getEpisodeObservations,
+} from "../health.js";
+import { db } from "../schema.js";
+import { SYNC_TABLES } from "../../utils/syncUtils.js";
+
+describe("health phase 0 data", () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    db.close();
+    await db.delete();
+  });
+
+  it("creates an episode and its first observation atomically", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1100,
+      score: 6,
+    });
+
+    expect(await db.episodes.get("episode-1")).toMatchObject({
+      status: "active",
+      startedAt: 1000,
+    });
+    expect(await db.observations.get("observation-1")).toMatchObject({
+      targetId: "episode-1",
+      score: 6,
+    });
+  });
+
+  it("rolls back the episode if its observation cannot be inserted", async () => {
+    await db.observations.add({
+      id: "duplicate-observation",
+      targetType: "episode",
+      targetId: "another-episode",
+      kind: "health",
+      occurredAt: 1000,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    await expect(
+      createHealthEpisode({
+        id: "rolled-back-episode",
+        observationId: "duplicate-observation",
+        name: "頭痛",
+        occurredAt: 2000,
+        createdAt: 2100,
+      }),
+    ).rejects.toThrow();
+
+    expect(await db.episodes.get("rolled-back-episode")).toBeUndefined();
+  });
+
+  it("sorts by occurredAt, createdAt, then id", async () => {
+    const items = [
+      {
+        id: "b",
+        targetType: "episode" as const,
+        targetId: "episode-1",
+        kind: "health" as const,
+        occurredAt: 1000,
+        createdAt: 2000,
+        updatedAt: 2000,
+      },
+      {
+        id: "a",
+        targetType: "episode" as const,
+        targetId: "episode-1",
+        kind: "health" as const,
+        occurredAt: 1000,
+        createdAt: 2000,
+        updatedAt: 2000,
+      },
+      {
+        id: "late-write",
+        targetType: "episode" as const,
+        targetId: "episode-1",
+        kind: "health" as const,
+        occurredAt: 900,
+        createdAt: 3000,
+        updatedAt: 3000,
+      },
+    ];
+
+    expect(items.sort(compareHealthObservations).map((item) => item.id)).toEqual(
+      ["late-write", "a", "b"],
+    );
+  });
+
+  it("stores resolve and reopen transitions with episode status atomically", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-resolved",
+      episodeId: "episode-1",
+      occurredAt: 2000,
+      createdAt: 2000,
+      trend: "resolved",
+      statusTransition: "resolved",
+    });
+
+    expect(await db.episodes.get("episode-1")).toMatchObject({
+      status: "resolved",
+      endedAt: 2000,
+    });
+
+    await addHealthObservation({
+      id: "observation-reopened",
+      episodeId: "episode-1",
+      occurredAt: 2100,
+      createdAt: 2200,
+      note: "誤按已結束",
+      statusTransition: "reopened",
+    });
+
+    const reopenedEpisode = await db.episodes.get("episode-1");
+    expect(reopenedEpisode?.status).toBe("active");
+    expect(reopenedEpisode?.endedAt).toBeUndefined();
+    expect(
+      (await getEpisodeObservations("episode-1")).map(
+        (item) => item.statusTransition,
+      ),
+    ).toEqual([undefined, "resolved", "reopened"]);
+  });
+
+  it("blocks observations after endedAt until the episode is reopened", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-resolved",
+      episodeId: "episode-1",
+      occurredAt: 2000,
+      createdAt: 2000,
+      statusTransition: "resolved",
+      trend: "resolved",
+    });
+
+    await expect(
+      addHealthObservation({
+        id: "invalid-observation",
+        episodeId: "episode-1",
+        occurredAt: 2500,
+        createdAt: 3000,
+      }),
+    ).rejects.toThrow("observation occurred after episode ended");
+  });
+
+  it("rolls back an episode status update when transition history cannot be added", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await db.observations.add({
+      id: "duplicate-transition",
+      targetType: "episode",
+      targetId: "another-episode",
+      kind: "health",
+      occurredAt: 500,
+      createdAt: 500,
+      updatedAt: 500,
+    });
+
+    await expect(
+      addHealthObservation({
+        id: "duplicate-transition",
+        episodeId: "episode-1",
+        occurredAt: 2000,
+        createdAt: 2000,
+        statusTransition: "resolved",
+        trend: "resolved",
+      }),
+    ).rejects.toThrow();
+
+    const rolledBackEpisode = await db.episodes.get("episode-1");
+    expect(rolledBackEpisode?.status).toBe("active");
+    expect(rolledBackEpisode?.endedAt).toBeUndefined();
+  });
+
+  it("finds duplicate active names without merging them", async () => {
+    for (const [id, observationId, startedAt] of [
+      ["episode-1", "observation-1", 1000],
+      ["episode-2", "observation-2", 2000],
+    ] as const) {
+      await createHealthEpisode({
+        id,
+        observationId,
+        name: "頭痛",
+        occurredAt: startedAt,
+        createdAt: startedAt,
+      });
+    }
+
+    expect(
+      (await findActiveEpisodesByName(" 頭痛 ")).map((item) => item.id),
+    ).toEqual(["episode-1", "episode-2"]);
+  });
+
+  it("supports id-primary-key writes without creating a sync change", async () => {
+    await applyChange({
+      table: "episodes",
+      recordId: "episode-1",
+      op: "add",
+      patch: {
+        name: "頭痛",
+        kind: "health",
+        status: "active",
+        startedAt: 1000,
+        createdAt: 1000,
+      },
+      clientId: "health-phase-0",
+    });
+
+    expect(await db.episodes.get("episode-1")).toMatchObject({
+      name: "頭痛",
+    });
+    expect(await db.change_log.count()).toBe(0);
+    expect(SYNC_TABLES).not.toContain("episodes");
+    expect(SYNC_TABLES).not.toContain("observations");
+  });
+});

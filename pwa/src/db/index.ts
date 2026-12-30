@@ -13,3 +13,12 @@ export {
   type SendBatchFn
 } from './sync.js'
 export { fetchRemoteStub, sendBatchStub } from './sheetsAdapter.js'
+export {
+  addHealthObservation,
+  compareHealthObservations,
+  createHealthEpisode,
+  findActiveEpisodesByName,
+  getEpisodeObservations,
+  type AddHealthObservationInput,
+  type CreateHealthEpisodeInput
+} from './health.js'

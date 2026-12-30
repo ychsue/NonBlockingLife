@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { applyChange } from "../db/index";
+import { applyChange, db } from "../db/index";
 import { useAppStore } from "../store/appStore";
 import Utils from "../../../gas/src/Utils";
 import { interruptTask } from "../utils/taskFlow";
@@ -11,12 +11,20 @@ export type SheetName =
   | "task_pool"
   | "micro_tasks"
   | "macro"
-  | "resource";
+  | "resource"
+  | "health";
+
+export interface HealthUrlContext {
+  view: "overview" | "detail";
+  episodeId?: string;
+  projectId?: string;
+}
 
 interface UrlActionContext {
   onNavigate: (
     sheet: SheetName | "selection_cache",
     byAction?: "share-to-inbox" | null,
+    healthContext?: HealthUrlContext,
   ) => void;
   onSuccess?: (message: string) => void;
   onError?: (message: string) => void;
@@ -129,10 +137,24 @@ export async function executeUrlActionFromUrl(
   }
 
   if (action === "navigate") {
-    const targetSheet = params.get("sheet") as SheetName | null;
-    if (targetSheet) {
+    const targetSheet = params.get("sheet");
+    if (targetSheet === "health") {
+      onNavigate("health", null, await resolveHealthUrlContext(params));
+    } else if (
+      targetSheet === "inbox" ||
+      targetSheet === "scheduled" ||
+      targetSheet === "task_pool" ||
+      targetSheet === "micro_tasks" ||
+      targetSheet === "resource" ||
+      targetSheet === "macro"
+    ) {
       onNavigate(targetSheet);
     }
+    return;
+  }
+
+  if (sheet === "health") {
+    onNavigate("health", null, await resolveHealthUrlContext(params));
     return;
   }
 
@@ -226,6 +248,7 @@ export async function executeUrlActionFromUrl(
         micro_tasks: "Micro Tasks",
         resource: "Resource",
         macro: "Macro",
+        health: "Health",
       };
       onSuccess?.(
         `✅ 已新增到 ${sheetLabel[sheet]}: ${patch.title || recordId}`,
@@ -349,4 +372,35 @@ function generateRecordId(
     default:
       return Utils.generateId("X");
   }
+}
+
+export async function resolveHealthUrlContext(
+  params: URLSearchParams,
+): Promise<HealthUrlContext> {
+  const requestedView = params.get("view");
+  const requestedEpisodeId = params.get("episodeId")?.trim();
+  const requestedProjectId = params.get("projectId")?.trim();
+  let episodeId: string | undefined;
+  let projectId: string | undefined;
+
+  if (requestedEpisodeId) {
+    const episode = await db.episodes.get(requestedEpisodeId);
+    if (episode?.kind === "health") episodeId = episode.id;
+  }
+
+  if (requestedProjectId) {
+    const project = await db.projects.get(requestedProjectId);
+    if (project) projectId = project.id;
+  }
+
+  const view =
+    requestedView === "detail" && episodeId !== undefined
+      ? "detail"
+      : "overview";
+
+  return {
+    view,
+    ...(view === "detail" && episodeId ? { episodeId } : {}),
+    ...(projectId ? { projectId } : {}),
+  };
 }

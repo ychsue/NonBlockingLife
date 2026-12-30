@@ -239,6 +239,38 @@ export interface MacroExecution {
   updatedAt: number;
 }
 
+export type EpisodeStatus = "active" | "resolved";
+
+export interface HealthEpisode {
+  id: string;
+  name: string;
+  kind: "health";
+  status: EpisodeStatus;
+  startedAt: number;
+  endedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+  projectIds?: string[];
+}
+
+export type HealthTrend = "worse" | "same" | "better" | "resolved";
+export type EpisodeStatusTransition = "resolved" | "reopened";
+
+export interface HealthObservation {
+  id: string;
+  targetType: "episode";
+  targetId: string;
+  kind: "health";
+  occurredAt: number;
+  createdAt: number;
+  updatedAt: number;
+  score?: number;
+  trend?: HealthTrend;
+  statusTransition?: EpisodeStatusTransition;
+  note?: string;
+  projectIds?: string[];
+}
+
 export type AppLogLevel = "info" | "warn" | "error";
 
 export interface AppLogEntry {
@@ -271,6 +303,8 @@ export class AppDB extends Dexie {
   projects!: Table<ProjectItem, string>;
   ics_export_configs!: Table<IcsExportConfigItem, string>;
   global_settings!: Table<GlobalSettingItem, string>;
+  episodes!: Table<HealthEpisode, string>;
+  observations!: Table<HealthObservation, string>;
 
   constructor() {
     super("NonBlockingLife");
@@ -444,6 +478,34 @@ export class AppDB extends Dexie {
       .upgrade(() => {
         // Reserved for future ics data backfill.
       });
+
+    this.version(8).stores({
+      log: "id, timestamp, taskId, action, state, title",
+      dashboard: "taskId, systemStatus",
+      inbox: "taskId, receivedAt, title",
+      task_pool:
+        "taskId, status, project, priority, lastRunDate, title, note, url",
+      scheduled: "taskId, status, nextRun, title, reminderOffsets",
+      selection_cache: "taskId, score, source, title",
+      micro_tasks: "taskId, status, lastRunDate, title",
+      alarm_queue:
+        "++id, taskId, alarmAt, dedupeKey, state, clockState, exactState, createdAt, updatedAt",
+      change_log: "id, table, recordId, op, status, createdAt",
+      sync_state: "key",
+      resource: "taskId, category, receivedAt, title",
+      macro: "taskId, name, updatedAt, createdAt",
+      macro_execution: "macroId, status, lockOwner, lockExpiresAt, updatedAt",
+      app_log: "id, timestamp, level, scope",
+      ics_sources: "sourceId, enabled, updatedAt",
+      ics_events: "eventId, sourceId, title, uid, startAt, [sourceId+uid]",
+      projects: "id, name, parentId, updatedAt",
+      ics_export_configs:
+        "id, timeRangeDaysBefore, timeRangeDaysAfter, exportPrivateNotes, driveFileId, url, lastGeneratedAt, updatedAt",
+      global_settings: "key, value, updatedAt",
+      episodes: "id, status, name, startedAt, endedAt, updatedAt",
+      observations:
+        "id, targetId, kind, occurredAt, createdAt, [targetType+targetId], [targetId+occurredAt]",
+    });
   }
 }
 

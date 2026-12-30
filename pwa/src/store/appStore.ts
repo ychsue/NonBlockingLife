@@ -71,6 +71,7 @@ function isAppSheet(value: string | null): value is AppSheet {
     value === "scheduled" ||
     value === "task_pool" ||
     value === "micro_tasks" ||
+    value === "health" ||
     value === "resource" ||
     value === "selection_cache" ||
     value === "log" ||

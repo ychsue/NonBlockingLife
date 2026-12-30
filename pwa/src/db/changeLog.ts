@@ -64,6 +64,8 @@ export async function applyChange({
         data = patch?.sourceId ? patch : { ...patch, sourceId: recordId };
         break;
       case "projects":
+      case "episodes":
+      case "observations":
         data = patch?.id ? patch : { ...patch, id: recordId };
         break;
       case "global_settings":
@@ -102,6 +104,10 @@ export async function applyChange({
       const [key, value] = option.equal as [string, string];
       await db.table(table).where(key).equals(value).delete();
     }
+  }
+
+  if (table === "episodes" || table === "observations") {
+    return id;
   }
 
   // Optimize change_log entries

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useUrlAction, SheetName } from "./hooks/useUrlAction";
+import {
+  useUrlAction,
+  SheetName,
+  type HealthUrlContext,
+} from "./hooks/useUrlAction";
 import {
   ALARM_SYNC_TARGET_CLOCK,
   ALARM_SYNC_TARGET_EXACT,
@@ -42,6 +46,7 @@ import { useTWithMaps } from "./i18n";
 import { strToJsx } from "./components/strToJsx";
 import { useNativeBridge } from "./native/useNativeBridge";
 import { RuntimeBadge } from "./components/Runtime/RuntimeBadge";
+import { HealthPhaseZeroPage } from "./components/health/HealthPhaseZeroPage";
 
 type AllPages =
   | SheetName
@@ -76,6 +81,9 @@ export default function App() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
+  const [healthUrlContext, setHealthUrlContext] = useState<HealthUrlContext>({
+    view: "overview",
+  });
   const productTourState = useProductTour(currentSheet);
   const {
     activeTour,
@@ -710,8 +718,12 @@ export default function App() {
     (
       sheet: SheetName | "selection_cache",
       byAction?: "share-to-inbox" | null,
+      healthContext?: HealthUrlContext,
     ) => {
       setCurrentSheet(sheet, byAction);
+      if (sheet === "health" && healthContext) {
+        setHealthUrlContext(healthContext);
+      }
     },
     [setCurrentSheet],
   );
@@ -743,6 +755,8 @@ export default function App() {
         return <GuidePage />;
       case "macro":
         return <MacroTable />;
+      case "health":
+        return <HealthPhaseZeroPage context={healthUrlContext} />;
       case "debug":
         return <MorePage />;
       default:
