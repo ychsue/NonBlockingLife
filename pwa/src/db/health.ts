@@ -285,6 +285,17 @@ export async function updateHealthEpisodeName(
   if (updated === 0) throw new Error("episode not found");
 }
 
+export async function updateHealthEpisodeProjects(
+  episodeId: string,
+  projectIds: string[],
+): Promise<void> {
+  const updated = await db.episodes.update(episodeId, {
+    projectIds: projectIds.length > 0 ? projectIds : undefined,
+    updatedAt: Date.now(),
+  });
+  if (updated === 0) throw new Error("episode not found");
+}
+
 export async function updateHealthObservation(
   observationId: string,
   input: UpdateHealthObservationInput,

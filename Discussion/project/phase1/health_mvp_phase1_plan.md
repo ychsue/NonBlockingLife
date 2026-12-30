@@ -71,6 +71,18 @@ Deep-link 仍採：
 
 `view=detail` 在手機開完整頁面，在桌面開 master-detail 中的對應 Detail。
 
+## 嚴重程度與 Project 語意
+
+- 不舒服情境固定顯示「嚴重程度」，0–10 代表越高越嚴重。
+- Health 表單使用 `ProjectTreeSelector`，支援多選與既有 Project CRUD。
+- `HealthEpisode.projectIds` 是該 Episode 的預設／主要關聯。
+- 新增或更新 Episode 時，新 Observation 預設繼承全部 Episode `projectIds`，
+  但使用者可在該 Observation 改為不同集合。
+- Observation 的 `projectIds` 是該筆觀察當下的內容，不會被 Episode 後續變更覆寫。
+- 修改 Episode `projectIds` 只影響後續新增 Observation。
+- Episode／Observation 仍為 local-only。Project 名稱與樹狀結構沿用既有同步機制，
+  因此 UI 在 Project selector 明示敏感資訊提示。
+
 ## Phase 1 實作順序
 
 1. Overview 載入 Active／Resolved Episodes。

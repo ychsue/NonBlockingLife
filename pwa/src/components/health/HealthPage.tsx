@@ -7,18 +7,18 @@ import {
   getEpisodeObservations,
   getHealthEpisodeSummaries,
   updateHealthEpisodeName,
+  updateHealthEpisodeProjects,
   updateHealthObservation,
   type HealthEpisodeSummary,
 } from "../../db/index";
-import { db } from "../../db/schema";
 import type {
   HealthEpisode,
   HealthObservation,
   HealthTrend,
-  ProjectItem,
 } from "../../db/schema";
 import type { HealthUrlContext } from "../../hooks/useUrlAction";
 import { BaseDialog } from "../tables/BaseDialog";
+import { ProjectTreeSelector } from "../ProjectTreeSelector";
 
 type HealthFilter = "all" | "active" | "resolved";
 type DialogState =
@@ -27,6 +27,7 @@ type DialogState =
   | { type: "reopen"; episode: HealthEpisode }
   | { type: "duplicates"; name: string; episodes: HealthEpisode[]; draft: ObservationDraft }
   | { type: "edit-name"; episode: HealthEpisode }
+  | { type: "edit-projects"; episode: HealthEpisode }
   | { type: "edit-observation"; observation: HealthObservation }
   | null;
 
@@ -34,7 +35,7 @@ interface ObservationDraft {
   occurredAt: string;
   score: string;
   note: string;
-  projectId: string;
+  projectIds: string[];
   trend: HealthTrend | "";
 }
 
@@ -64,12 +65,12 @@ function parseScore(value: string): number | undefined {
   return score;
 }
 
-function newDraft(projectId = ""): ObservationDraft {
+function newDraft(projectIds: string[] = []): ObservationDraft {
   return {
     occurredAt: toLocalDateTime(Date.now()),
     score: "",
     note: "",
-    projectId,
+    projectIds: [...projectIds],
     trend: "",
   };
 }
@@ -125,12 +126,10 @@ function Dialog({
 function ObservationFields({
   draft,
   setDraft,
-  projects,
   includeTrend,
 }: {
   draft: ObservationDraft;
   setDraft: (draft: ObservationDraft) => void;
-  projects: ProjectItem[];
   includeTrend: boolean;
 }) {
   return (
@@ -158,7 +157,7 @@ function ObservationFields({
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm">
-          程度（選填）
+          嚴重程度（選填）
           <input
             type="number"
             min={0}
@@ -169,6 +168,7 @@ function ObservationFields({
               setDraft({ ...draft, score: event.target.value })
             }
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
+            aria-label="嚴重程度（選填）"
             placeholder="0–10"
           />
         </label>
@@ -192,30 +192,24 @@ function ObservationFields({
           className="mt-1 block min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
         />
       </label>
-      <label className="block text-sm">
+      <div className="block text-sm">
         Project（選填，不會阻塞儲存）
-        <select
-          value={draft.projectId}
-          onChange={(event) =>
-            setDraft({ ...draft, projectId: event.target.value })
-          }
-          className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
-        >
-          <option value="">不選 Project</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <ProjectTreeSelector
+          iniSelectedIds={draft.projectIds}
+          onChange={(projectIds) => setDraft({ ...draft, projectIds })}
+          placeholder="不選 Project"
+          className="mt-1"
+        />
+        <p className="mt-1 text-xs text-amber-700">
+          Episode／Observation 為本機資料；Project 名稱與結構仍依原本設定同步。
+        </p>
+      </div>
     </div>
   );
 }
 
 export function HealthPage({ context }: { context: HealthUrlContext }) {
   const [summaries, setSummaries] = useState<HealthEpisodeSummary[]>([]);
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>(
     context.episodeId,
   );
@@ -223,19 +217,15 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const [filter, setFilter] = useState<HealthFilter>("all");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [draft, setDraft] = useState<ObservationDraft>(
-    newDraft(context.projectId),
+    newDraft(context.projectId ? [context.projectId] : []),
   );
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const [nextSummaries, nextProjects] = await Promise.all([
-      getHealthEpisodeSummaries(),
-      db.projects.orderBy("name").toArray(),
-    ]);
+    const nextSummaries = await getHealthEpisodeSummaries();
     setSummaries(nextSummaries);
-    setProjects(nextProjects);
   }, []);
 
   useEffect(() => {
@@ -249,7 +239,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     if (context.projectId) {
       setDraft((current) => ({
         ...current,
-        projectId: context.projectId ?? "",
+        projectIds: context.projectId ? [context.projectId] : [],
       }));
     }
   }, [context]);
@@ -280,7 +270,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const closeDialog = () => {
     setDialog(null);
     setError("");
-    setDraft(newDraft(context.projectId));
+    setDraft(newDraft(context.projectId ? [context.projectId] : []));
   };
 
   const refresh = async (episodeId?: string) => {
@@ -290,7 +280,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
 
   const openCreate = () => {
     setName("");
-    setDraft(newDraft(context.projectId));
+    setDraft(newDraft(context.projectId ? [context.projectId] : []));
     setDialog({ type: "create" });
   };
 
@@ -324,7 +314,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         occurredAt: parseLocalDateTime(draft.occurredAt),
         score: parseScore(draft.score),
         note: draft.note.trim() || undefined,
-        projectIds: draft.projectId ? [draft.projectId] : undefined,
+        projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
       });
       setDialog(null);
       await refresh(episodeId);
@@ -356,7 +346,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         trend,
         statusTransition: transition,
         note: draft.note.trim() || undefined,
-        projectIds: draft.projectId ? [draft.projectId] : undefined,
+        projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
       });
       setDialog(null);
       await refresh(episode.id);
@@ -390,7 +380,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         score: parseScore(draft.score),
         trend: draft.trend || undefined,
         note: draft.note.trim() || undefined,
-        projectIds: draft.projectId ? [draft.projectId] : undefined,
+        projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
       });
       setDialog(null);
       await refresh(observation.targetId);
@@ -500,7 +490,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setDraft(newDraft(episode.projectIds?.[0]));
+                        setDraft(newDraft(episode.projectIds));
                         setDialog({ type: "update", episode });
                       }}
                       className="mt-3 w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700"
@@ -541,16 +531,34 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       {formatTime(selectedEpisode.startedAt)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setName(selectedEpisode.name);
-                      setDialog({ type: "edit-name", episode: selectedEpisode });
-                    }}
-                    className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                  >
-                    改名稱
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setName(selectedEpisode.name);
+                        setDialog({
+                          type: "edit-name",
+                          episode: selectedEpisode,
+                        });
+                      }}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                    >
+                      改名稱
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft(newDraft(selectedEpisode.projectIds));
+                        setDialog({
+                          type: "edit-projects",
+                          episode: selectedEpisode,
+                        });
+                      }}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                    >
+                      改 Project
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">
@@ -559,7 +567,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       <button
                         type="button"
                         onClick={() => {
-                          setDraft(newDraft(selectedEpisode.projectIds?.[0]));
+                          setDraft(newDraft(selectedEpisode.projectIds));
                           setDialog({ type: "update", episode: selectedEpisode });
                         }}
                         className="rounded-xl bg-blue-600 px-3 py-3 font-semibold text-white"
@@ -570,7 +578,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                         type="button"
                         onClick={() => {
                           setDraft({
-                            ...newDraft(selectedEpisode.projectIds?.[0]),
+                            ...newDraft(selectedEpisode.projectIds),
                             trend: "resolved",
                           });
                           setDialog({ type: "update", episode: selectedEpisode });
@@ -584,7 +592,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setDraft(newDraft(selectedEpisode.projectIds?.[0]));
+                        setDraft(newDraft(selectedEpisode.projectIds));
                         setDialog({ type: "reopen", episode: selectedEpisode });
                       }}
                       className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 font-semibold text-amber-800"
@@ -643,8 +651,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                                     ? ""
                                     : String(observation.score),
                                 note: observation.note ?? "",
-                                projectId:
-                                  observation.projectIds?.[0] ?? "",
+                                projectIds: observation.projectIds ?? [],
                                 trend: observation.trend ?? "",
                               });
                               setDialog({
@@ -704,7 +711,6 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
-              projects={projects}
               includeTrend={false}
             />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
@@ -785,7 +791,6 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
-              projects={projects}
               includeTrend={draft.trend !== "resolved"}
             />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
@@ -811,7 +816,6 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
-              projects={projects}
               includeTrend={false}
             />
             <p className="mt-3 text-sm text-gray-500">
@@ -866,7 +870,6 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
-              projects={projects}
               includeTrend
             />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
@@ -878,6 +881,50 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               儲存修正
             </button>
           </form>
+        </Dialog>
+      )}
+
+      {dialog?.type === "edit-projects" && (
+        <Dialog title={`修改「${dialog.episode.name}」的 Project`} onClose={closeDialog}>
+          <p className="mb-4 text-sm text-gray-500">
+            這會成為之後新增 Observation 的預設 Project；既有 Observation
+            不會被修改。
+          </p>
+          <ProjectTreeSelector
+            iniSelectedIds={draft.projectIds}
+            onChange={(projectIds) => setDraft({ ...draft, projectIds })}
+            placeholder="不選 Project"
+          />
+          <p className="mt-2 text-xs text-amber-700">
+            這裡變更的是本機 Episode 的 Project 關聯。若新增或改名 Project，
+            該 Project 本身仍會依原本同步設定上傳。
+          </p>
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              setError("");
+              try {
+                await updateHealthEpisodeProjects(
+                  dialog.episode.id,
+                  draft.projectIds,
+                );
+                setDialog(null);
+                await refresh(dialog.episode.id);
+              } catch (reason) {
+                setError(
+                  reason instanceof Error ? reason.message : String(reason),
+                );
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white"
+          >
+            儲存
+          </button>
         </Dialog>
       )}
     </section>

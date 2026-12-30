@@ -9,6 +9,7 @@ import {
   getEpisodeObservations,
   getHealthEpisodeSummaries,
   updateHealthEpisodeName,
+  updateHealthEpisodeProjects,
   updateHealthObservation,
 } from "../health.js";
 import { db } from "../schema.js";
@@ -339,5 +340,28 @@ describe("health phase 0 data", () => {
         occurredAt: 2100,
       }),
     ).rejects.toThrow("status transition observations are read-only");
+  });
+
+  it("changes future observation defaults without rewriting existing observations", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+      projectIds: ["project-a"],
+    });
+
+    await updateHealthEpisodeProjects("episode-1", [
+      "project-b",
+      "project-c",
+    ]);
+
+    expect(await db.episodes.get("episode-1")).toMatchObject({
+      projectIds: ["project-b", "project-c"],
+    });
+    expect(await db.observations.get("observation-1")).toMatchObject({
+      projectIds: ["project-a"],
+    });
   });
 });

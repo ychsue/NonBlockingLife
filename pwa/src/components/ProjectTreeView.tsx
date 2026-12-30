@@ -47,10 +47,27 @@ export function ProjectTreeView({
   >(null);
 
   const [activeMenuNodeId, setActiveMenuNodeId] = useState<string | null>(null);
+  const [canDesktopDrag, setCanDesktopDrag] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+  );
+  const touchDragNodeIdRef = useRef<string | null>(null);
+  const touchTargetNodeIdRef = useRef<string | null>(null);
+  const touchDropPositionRef =
+    useRef<"inside" | "before" | "after" | null>(null);
   const originalProjects = useRef<ProjectItem[]>([]);
 
   const projects = useAppStore((state) => state.projects);
   const setProjects = useAppStore((state) => state.setProjects);
+
+  useEffect(() => {
+    const media = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setCanDesktopDrag(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   // 當外部的 iniSelectedIds 改變時，內部的 selectedIds 也會同步更新
   useEffect(() => {
@@ -97,6 +114,11 @@ export function ProjectTreeView({
 
   //#region Drag & Drop Handlers
   const handleDragStart = (e: React.DragEvent, nodeId: string) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, select, textarea")) {
+      e.preventDefault();
+      return;
+    }
     e.stopPropagation();
     setDraggedNodeId(nodeId);
     e.dataTransfer.setData("text/plain", nodeId);
@@ -130,12 +152,39 @@ export function ProjectTreeView({
     e.preventDefault();
     e.stopPropagation();
 
-    if (!draggedNodeId || draggedNodeId === targetNode.id) {
+    await moveDraggedNode(targetNode);
+  };
+
+  const updateDropTarget = (
+    target: HTMLElement,
+    clientY: number,
+    targetNodeId: string,
+  ) => {
+    if (draggedNodeId === targetNodeId) return;
+    const rect = target.getBoundingClientRect();
+    const offsetY = clientY - rect.top;
+    const position =
+      offsetY < rect.height * 0.2
+        ? "before"
+        : offsetY > rect.height * 0.8
+          ? "after"
+          : "inside";
+    touchDropPositionRef.current = position;
+    setDropPosition(position);
+    setDragOverNodeId(targetNodeId);
+  };
+
+  const moveDraggedNode = async (
+    targetNode: ProjectTreeNode,
+    sourceNodeId = draggedNodeId,
+    position = dropPosition,
+  ) => {
+    if (!sourceNodeId || sourceNodeId === targetNode.id) {
       resetDragState();
       return;
     }
     if (
-      getAllSubProjectIds(currentProjects, draggedNodeId).includes(
+      getAllSubProjectIds(currentProjects, sourceNodeId).includes(
         targetNode.id,
       )
     ) {
@@ -145,7 +194,7 @@ export function ProjectTreeView({
     }
 
     let newParentId: string | null = null;
-    if (dropPosition === "inside") {
+    if (position === "inside") {
       newParentId = targetNode.id;
     } else {
       const targetProject = treeData.find((p) => p.id === targetNode.id);
@@ -154,7 +203,7 @@ export function ProjectTreeView({
 
     setCurrentProjects((prev) =>
       prev.map((project) =>
-        project.id === draggedNodeId
+        project.id === sourceNodeId
           ? { ...project, parentId: newParentId }
           : project,
       ),
@@ -163,7 +212,7 @@ export function ProjectTreeView({
       ...prev,
       {
         table: "projects",
-        recordId: draggedNodeId,
+        recordId: sourceNodeId,
         op: "update",
         patch: { parentId: newParentId },
         clientId: CLIENT_ID,
@@ -174,7 +223,7 @@ export function ProjectTreeView({
 
     // 更新 selectedIds，以反映拖放操作後的樹狀結構
     const newCurrentProjects = currentProjects.map((project) =>
-      project.id === draggedNodeId
+      project.id === sourceNodeId
         ? { ...project, parentId: newParentId }
         : project,
     );
@@ -182,7 +231,7 @@ export function ProjectTreeView({
       newCurrentProjects,
       new Set(selectedIds),
     );
-    const draggedNode = findNodeById(draggedNodeId, newDataTree);
+    const draggedNode = findNodeById(sourceNodeId, newDataTree);
     setSelectedIds((prev) => {
       return draggedNode?.checked
         ? getNewSelectedIdsWhenANewNodeIsSelected(
@@ -200,10 +249,118 @@ export function ProjectTreeView({
     });
   };
 
+  const handleTouchDragStart = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    nodeId: string,
+  ) => {
+    if (event.pointerType === "mouse" || event.pointerType === "touch") return;
+    event.preventDefault();
+    setDraggedNodeId(nodeId);
+    touchDragNodeIdRef.current = nodeId;
+    setDragOverNodeId(nodeId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic touch events may not own an active browser pointer.
+    }
+  };
+
+  const handleTouchDragMove = (
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    if (
+      !touchDragNodeIdRef.current ||
+      event.pointerType === "mouse" ||
+      event.pointerType === "touch"
+    )
+      return;
+    event.preventDefault();
+    const target = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-project-node-id]");
+    const targetNodeId = target?.dataset.projectNodeId;
+    if (target && targetNodeId) {
+          updateDropTarget(target, event.clientY, targetNodeId);
+    }
+  };
+
+  const handleTouchDragEnd = async (
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    const sourceNodeId = touchDragNodeIdRef.current;
+    if (
+      !sourceNodeId ||
+      event.pointerType === "mouse" ||
+      event.pointerType === "touch"
+    )
+      return;
+    event.preventDefault();
+    const target = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-project-node-id]");
+    const targetNodeId = target?.dataset.projectNodeId;
+    const targetNode = targetNodeId
+          ? findNodeById(targetNodeId, treeData)
+          : undefined;
+    if (targetNode) {
+      await moveDraggedNode(
+        targetNode,
+        sourceNodeId,
+        touchDropPositionRef.current,
+      );
+    }
+    else resetDragState();
+  };
+
+  const startNativeTouchDrag = (nodeId: string) => {
+    touchDragNodeIdRef.current = nodeId;
+    setDraggedNodeId(nodeId);
+    setDragOverNodeId(nodeId);
+  };
+
+  const moveNativeTouchDrag = (event: React.TouchEvent<HTMLButtonElement>) => {
+    if (!touchDragNodeIdRef.current) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+    const target = document
+      .elementFromPoint(touch.clientX, touch.clientY)
+      ?.closest<HTMLElement>("[data-project-node-id]");
+    const targetNodeId = target?.dataset.projectNodeId;
+    if (target && targetNodeId) {
+      touchDropPositionRef.current = "inside";
+      touchTargetNodeIdRef.current = targetNodeId;
+      setDropPosition("inside");
+      setDragOverNodeId(targetNodeId);
+    }
+  };
+
+  const endNativeTouchDrag = async (
+    event: React.TouchEvent<HTMLButtonElement>,
+  ) => {
+    const sourceNodeId = touchDragNodeIdRef.current;
+    if (!sourceNodeId) return;
+    const targetNodeId = touchTargetNodeIdRef.current;
+    const targetNode = targetNodeId
+      ? findNodeById(targetNodeId, treeData)
+      : undefined;
+    if (targetNode) {
+      await moveDraggedNode(
+        targetNode,
+        sourceNodeId,
+        "inside",
+      );
+    } else {
+      resetDragState();
+    }
+  };
+
   const resetDragState = () => {
     setDraggedNodeId(null);
     setDragOverNodeId(null);
     setDropPosition(null);
+    touchDragNodeIdRef.current = null;
+    touchTargetNodeIdRef.current = null;
+    touchDropPositionRef.current = null;
   };
   //#endregion
 
@@ -366,7 +523,8 @@ export function ProjectTreeView({
       <div key={node.id} className="relative flex flex-col space-y-1">
         {/* 節點主卡片 */}
         <div
-          draggable={allowEdit}
+          data-project-node-id={node.id}
+          draggable={allowEdit && canDesktopDrag}
           onDragStart={(e) => handleDragStart(e, node.id)}
           onDragOver={(e) => handleDragOver(e, node.id)}
           onDrop={(e) => handleDrop(e, node)}
@@ -383,11 +541,31 @@ export function ProjectTreeView({
           }`}
         >
           <div className="flex items-center gap-2.5 overflow-hidden">
+            {allowEdit && (
+              <button
+                type="button"
+                draggable={false}
+                aria-label={`拖曳${node.name}`}
+                onPointerDown={(event) =>
+                  handleTouchDragStart(event, node.id)
+                }
+                onPointerMove={handleTouchDragMove}
+                onPointerUp={handleTouchDragEnd}
+                onPointerCancel={resetDragState}
+                onTouchStart={() => startNativeTouchDrag(node.id)}
+                onTouchMove={moveNativeTouchDrag}
+                onTouchEnd={endNativeTouchDrag}
+                onTouchCancel={resetDragState}
+                className="touch-none cursor-grab select-none rounded px-1 text-lg leading-none text-gray-400 active:cursor-grabbing md:hidden"
+              >
+                ⠿
+              </button>
+            )}
             {/* Checkbox */}
             <input
               type="checkbox"
               checked={isSelected}
-              onClick={(e) => {
+              onChange={(e) => {
                 e.stopPropagation();
                 setSelectedIds((prev) =>
                   prev.includes(node.id)
@@ -405,7 +583,6 @@ export function ProjectTreeView({
                       ),
                 );
               }}
-              onChange={() => {}}
               className="h-4 w-4 cursor-pointer rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
 
@@ -466,6 +643,7 @@ export function ProjectTreeView({
               {/* 2. 行動端 (md 以下) */}
               <div className="md:hidden">
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setActiveMenuNodeId(

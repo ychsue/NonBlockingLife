@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { db, ProjectItem } from "../db/schema";
+import { ProjectItem } from "../db/schema";
 import { ProjectTreeView } from "./ProjectTreeView";
 import _ from "lodash";
 import { useAppStore } from "../store/appStore";
 import { DownArrowIcon } from "./svgIcons";
+import { createPortal } from "react-dom";
 
 export interface ProjectTreeSelectorProps {
   /** 目前選中的 Project IDs (支援多選) */
@@ -53,6 +54,46 @@ export function ProjectTreeSelector(props: ProjectTreeSelectorProps) {
 
   const visibleProjects = selectedProjects.slice(0, maxDisplayTags);
   const extraCount = selectedProjects.length - maxDisplayTags;
+  const selectorDialog =
+    isDialogOpen && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="專案架構管理"
+            className="fixed inset-0 z-9000 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+            onClick={(event) => {
+              event.stopPropagation();
+              event.preventDefault();
+              setIsDialogOpen(false);
+            }}
+          >
+            <div
+              className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 transition-all"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ProjectTreeView
+                iniSelectedIds={selectedIds}
+                onConfirm={({ items, selectedIds: newSelectedIds }) => {
+                  setSelectedIds(newSelectedIds);
+                  setSelectedProjects(
+                    items
+                      .map((item) =>
+                        newSelectedIds.includes(item.id) ? item : null,
+                      )
+                      .filter((p): p is ProjectItem => !!p),
+                  );
+                  onChange(newSelectedIds);
+                  setIsDialogOpen(false);
+                }}
+                onCancel={() => setIsDialogOpen(false)}
+                allowEdit={allowEdit}
+              />
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div className={`w-full ${className ?? ""}`}>
@@ -92,41 +133,7 @@ export function ProjectTreeSelector(props: ProjectTreeSelectorProps) {
         </div>
       </div>
 
-      {/* 彈窗對話框 */}
-      {isDialogOpen && (
-        <div
-          role="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            setIsDialogOpen(false);
-          }}
-        >
-          <div
-            className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 transition-all"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ProjectTreeView
-              iniSelectedIds={selectedIds}
-              onConfirm={({ items, selectedIds: newSelectedIds }) => {
-                setSelectedIds(newSelectedIds);
-                setSelectedProjects(
-                  items
-                    .map((item) =>
-                      newSelectedIds.includes(item.id) ? item : null,
-                    )
-                    .filter((p): p is ProjectItem => !!p),
-                );
-                onChange(newSelectedIds);
-                setIsDialogOpen(false);
-              }}
-              onCancel={() => setIsDialogOpen(false)}
-              allowEdit={allowEdit}
-            />
-          </div>
-        </div>
-      )}
+      {selectorDialog}
     </div>
   );
 }
