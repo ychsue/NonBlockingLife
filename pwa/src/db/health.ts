@@ -29,6 +29,20 @@ export interface AddHealthObservationInput {
   projectIds?: string[];
 }
 
+export interface UpdateHealthObservationInput {
+  occurredAt: number;
+  score?: number;
+  note?: string;
+  trend?: HealthTrend;
+  projectIds?: string[];
+}
+
+export interface HealthEpisodeSummary {
+  episode: HealthEpisode;
+  latestObservation?: HealthObservation;
+  observationCount: number;
+}
+
 export function compareHealthObservations(
   left: HealthObservation,
   right: HealthObservation,
@@ -223,4 +237,93 @@ export async function findActiveEpisodesByName(
         episode.name.trim().toLocaleLowerCase() === normalizedName,
     )
     .sortBy("startedAt");
+}
+
+export async function getHealthEpisodeSummaries(): Promise<
+  HealthEpisodeSummary[]
+> {
+  const [episodes, observations] = await Promise.all([
+    db.episodes.toArray(),
+    db.observations.where("kind").equals("health").toArray(),
+  ]);
+  const observationsByEpisode = observations.reduce(
+    (groups, observation) => {
+      const group = groups.get(observation.targetId) ?? [];
+      group.push(observation);
+      groups.set(observation.targetId, group);
+      return groups;
+    },
+    new Map<string, HealthObservation[]>(),
+  );
+
+  return episodes
+    .filter((episode) => episode.kind === "health")
+    .map((episode) => {
+      const episodeObservations = (
+        observationsByEpisode.get(episode.id) ?? []
+      ).sort(compareHealthObservations);
+      return {
+        episode,
+        latestObservation: episodeObservations.at(-1),
+        observationCount: episodeObservations.length,
+      };
+    })
+    .sort((left, right) => right.episode.startedAt - left.episode.startedAt);
+}
+
+export async function updateHealthEpisodeName(
+  episodeId: string,
+  name: string,
+): Promise<void> {
+  const normalizedName = name.trim();
+  if (!normalizedName) throw new Error("name is required");
+
+  const updated = await db.episodes.update(episodeId, {
+    name: normalizedName,
+    updatedAt: Date.now(),
+  });
+  if (updated === 0) throw new Error("episode not found");
+}
+
+export async function updateHealthObservation(
+  observationId: string,
+  input: UpdateHealthObservationInput,
+): Promise<void> {
+  assertTimestamp(input.occurredAt, "occurredAt");
+  assertScore(input.score);
+
+  await db.transaction(
+    "rw",
+    [db.episodes, db.observations],
+    async () => {
+      const observation = await db.observations.get(observationId);
+      if (!observation) throw new Error("observation not found");
+      if (observation.statusTransition) {
+        throw new Error("status transition observations are read-only");
+      }
+
+      const episode = await db.episodes.get(observation.targetId);
+      if (!episode) throw new Error("episode not found");
+      if (input.occurredAt < episode.startedAt) {
+        throw new Error("observation cannot occur before the episode started");
+      }
+      if (
+        episode.endedAt !== undefined &&
+        input.occurredAt > episode.endedAt
+      ) {
+        throw new Error(
+          "observation occurred after episode ended; correct the time or reopen the episode",
+        );
+      }
+
+      await db.observations.update(observationId, {
+        occurredAt: input.occurredAt,
+        score: input.score,
+        trend: input.trend,
+        note: input.note,
+        projectIds: input.projectIds,
+        updatedAt: Date.now(),
+      });
+    },
+  );
 }

@@ -19,6 +19,11 @@ export {
   createHealthEpisode,
   findActiveEpisodesByName,
   getEpisodeObservations,
+  getHealthEpisodeSummaries,
+  updateHealthEpisodeName,
+  updateHealthObservation,
   type AddHealthObservationInput,
-  type CreateHealthEpisodeInput
+  type CreateHealthEpisodeInput,
+  type HealthEpisodeSummary,
+  type UpdateHealthObservationInput
 } from './health.js'

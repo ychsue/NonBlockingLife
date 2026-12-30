@@ -15,6 +15,7 @@ const TABS: { sheet: AllPages; label: string; icon: string }[] = [
   { sheet: "resource", label: "Resources", icon: "📚" },
   { sheet: "macro", label: "Macros", icon: "🧩" },
   { sheet: "guide", label: "Guide", icon: "📘" },
+  { sheet: "health", label: "不舒服", icon: "🩺" },
 ];
 
 // sheet name of experimental features that are not yet fully released to users

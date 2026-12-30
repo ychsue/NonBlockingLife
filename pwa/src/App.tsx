@@ -46,7 +46,7 @@ import { useTWithMaps } from "./i18n";
 import { strToJsx } from "./components/strToJsx";
 import { useNativeBridge } from "./native/useNativeBridge";
 import { RuntimeBadge } from "./components/Runtime/RuntimeBadge";
-import { HealthPhaseZeroPage } from "./components/health/HealthPhaseZeroPage";
+import { HealthPage } from "./components/health/HealthPage";
 
 type AllPages =
   | SheetName
@@ -756,7 +756,7 @@ export default function App() {
       case "macro":
         return <MacroTable />;
       case "health":
-        return <HealthPhaseZeroPage context={healthUrlContext} />;
+        return <HealthPage context={healthUrlContext} />;
       case "debug":
         return <MorePage />;
       default:
@@ -780,6 +780,8 @@ export default function App() {
         db.app_log,
         db.change_log,
         db.sync_state,
+        db.episodes,
+        db.observations,
       ],
       async () => {
         await Promise.all([
@@ -795,6 +797,8 @@ export default function App() {
           db.app_log.clear(),
           db.change_log.clear(),
           db.sync_state.clear(),
+          db.episodes.clear(),
+          db.observations.clear(),
         ]);
       },
     );

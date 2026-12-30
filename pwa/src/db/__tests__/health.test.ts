@@ -7,6 +7,9 @@ import {
   createHealthEpisode,
   findActiveEpisodesByName,
   getEpisodeObservations,
+  getHealthEpisodeSummaries,
+  updateHealthEpisodeName,
+  updateHealthObservation,
 } from "../health.js";
 import { db } from "../schema.js";
 import { SYNC_TABLES } from "../../utils/syncUtils.js";
@@ -243,5 +246,98 @@ describe("health phase 0 data", () => {
     expect(await db.change_log.count()).toBe(0);
     expect(SYNC_TABLES).not.toContain("episodes");
     expect(SYNC_TABLES).not.toContain("observations");
+  });
+
+  it("keeps a zero score episode active", async () => {
+    await createHealthEpisode({
+      id: "episode-zero",
+      observationId: "observation-zero",
+      name: "疲倦",
+      occurredAt: 1000,
+      createdAt: 1000,
+      score: 0,
+    });
+
+    expect(await db.episodes.get("episode-zero")).toMatchObject({
+      status: "active",
+    });
+    expect(await db.observations.get("observation-zero")).toMatchObject({
+      score: 0,
+    });
+  });
+
+  it("returns overview summaries with the latest occurrence", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+      score: 6,
+    });
+    await addHealthObservation({
+      id: "observation-backfill",
+      episodeId: "episode-1",
+      occurredAt: 1500,
+      createdAt: 3000,
+      score: 4,
+    });
+
+    const [summary] = await getHealthEpisodeSummaries();
+    expect(summary.observationCount).toBe(2);
+    expect(summary.latestObservation?.id).toBe("observation-backfill");
+  });
+
+  it("corrects names and regular observation fields", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭同",
+      occurredAt: 1000,
+      createdAt: 1000,
+      score: 6,
+    });
+
+    await updateHealthEpisodeName("episode-1", "頭痛");
+    await updateHealthObservation("observation-1", {
+      occurredAt: 1200,
+      score: 3,
+      note: "更正",
+      trend: "better",
+    });
+
+    expect(await db.episodes.get("episode-1")).toMatchObject({
+      name: "頭痛",
+    });
+    expect(await db.observations.get("observation-1")).toMatchObject({
+      occurredAt: 1200,
+      score: 3,
+      note: "更正",
+      trend: "better",
+    });
+  });
+
+  it("does not edit status-transition history", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-1",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-resolved",
+      episodeId: "episode-1",
+      occurredAt: 2000,
+      createdAt: 2000,
+      statusTransition: "resolved",
+      trend: "resolved",
+    });
+
+    await expect(
+      updateHealthObservation("observation-resolved", {
+        occurredAt: 2100,
+      }),
+    ).rejects.toThrow("status transition observations are read-only");
   });
 });
