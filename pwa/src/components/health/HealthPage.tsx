@@ -139,10 +139,12 @@ function ObservationFields({
   draft,
   setDraft,
   includeTrend,
+  showDetails,
 }: {
   draft: ObservationDraft;
   setDraft: (draft: ObservationDraft) => void;
   includeTrend: boolean;
+  showDetails: boolean;
 }) {
   const t = useHealthText();
   return (
@@ -168,60 +170,113 @@ function ObservationFields({
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm">
-          {t("score")}
-          <input
-            type="number"
-            min={0}
-            max={10}
-            step={1}
-            value={draft.score}
-            onChange={(event) =>
-              setDraft({ ...draft, score: event.target.value })
-            }
-            className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
-            aria-label={t("score")}
-            placeholder="0–10"
-          />
-        </label>
-        <label className="text-sm">
-          {t("time")}
-          <input
-            type="datetime-local"
-            value={draft.occurredAt}
-            onChange={(event) =>
-              setDraft({ ...draft, occurredAt: event.target.value })
-            }
-            className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
-          />
-        </label>
-      </div>
+      <label className="block text-sm">
+        {t("score")}
+        <input
+          type="number"
+          min={0}
+          max={10}
+          step={1}
+          value={draft.score}
+          onChange={(event) =>
+            setDraft({ ...draft, score: event.target.value })
+          }
+          className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
+          aria-label={t("score")}
+          placeholder="0–10"
+        />
+      </label>
       <label className="block text-sm">
         {t("note")}
         <textarea
           value={draft.note}
-          onChange={(event) => setDraft({ ...draft, note: event.target.value })}
-          className="mt-1 block min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
+          onChange={(event) =>
+            setDraft({ ...draft, note: event.target.value })
+          }
+          rows={showDetails ? 4 : draft.note ? 4 : 1}
+          className={`mt-1 block w-full resize-y rounded-lg border border-gray-300 px-3 py-2 transition-[min-height] ${
+            showDetails || draft.note
+              ? "min-h-20"
+              : "min-h-10 focus:min-h-20"
+          }`}
+          placeholder={t("notePlaceholder")}
         />
       </label>
-      <HealthLinksInput
-        label={t("observationLinks")}
-        value={draft.urls}
-        onChange={(urls) => setDraft({ ...draft, urls })}
-      />
-      <div className="block text-sm">
-        {t("projectOptional")}
-        <ProjectTreeSelector
-          iniSelectedIds={draft.projectIds}
-          onChange={(projectIds) => setDraft({ ...draft, projectIds })}
-          placeholder={t("noProject")}
-          className="mt-1"
-        />
-        <p className="mt-1 text-xs text-amber-700">
-          {t("projectPrivacy")}
-        </p>
+      {showDetails && (
+        <div className="space-y-4">
+          <label className="block text-sm">
+            {t("time")}
+            <input
+              type="datetime-local"
+              value={draft.occurredAt}
+              onChange={(event) =>
+                setDraft({ ...draft, occurredAt: event.target.value })
+              }
+              className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
+            />
+          </label>
+          <HealthLinksInput
+            label={t("observationLinks")}
+            value={draft.urls}
+            onChange={(urls) => setDraft({ ...draft, urls })}
+          />
+          <div className="block text-sm">
+            {t("projectOptional")}
+            <ProjectTreeSelector
+              iniSelectedIds={draft.projectIds}
+              onChange={(projectIds) => setDraft({ ...draft, projectIds })}
+              placeholder={t("noProject")}
+              className="mt-1"
+            />
+            <p className="mt-1 text-xs text-amber-700">
+              {t("projectPrivacy")}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DialogModeSwitch({
+  compact,
+  onChange,
+}: {
+  compact: boolean;
+  onChange: (compact: boolean) => void;
+}) {
+  const t = useHealthText();
+  return (
+    <div className="mb-4 rounded-xl bg-gray-100 p-1">
+      <div
+        className="grid grid-cols-2 gap-1"
+        role="group"
+        aria-label={t("dialogMode")}
+      >
+        <button
+          type="button"
+          aria-pressed={compact}
+          onClick={() => onChange(true)}
+          className={`rounded-lg px-3 py-2 text-sm font-medium ${
+            compact ? "bg-white text-blue-700 shadow-sm" : "text-gray-600"
+          }`}
+        >
+          {t("compactMode")}
+        </button>
+        <button
+          type="button"
+          aria-pressed={!compact}
+          onClick={() => onChange(false)}
+          className={`rounded-lg px-3 py-2 text-sm font-medium ${
+            !compact ? "bg-white text-blue-700 shadow-sm" : "text-gray-600"
+          }`}
+        >
+          {t("fullMode")}
+        </button>
       </div>
+      <p className="mt-2 px-2 pb-1 text-xs text-gray-500">
+        {compact ? t("compactHelp") : t("fullHelp")}
+      </p>
     </div>
   );
 }
@@ -248,6 +303,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const [exportDoctorNote, setExportDoctorNote] = useState("");
   const [includeExportProjects, setIncludeExportProjects] = useState(false);
   const [includeExportUrls, setIncludeExportUrls] = useState(false);
+  const [compactDialog, setCompactDialog] = useState(true);
   const [showExportPreview, setShowExportPreview] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const projects = useAppStore((state) => state.projects);
@@ -343,6 +399,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   };
 
   const openCreate = () => {
+    setCompactDialog(true);
     setName("");
     setEpisodeUrls("");
     setDraft(newDraft(context.projectId ? [context.projectId] : []));
@@ -557,6 +614,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                     <button
                       type="button"
                       onClick={() => {
+                        setCompactDialog(true);
                         setDraft(newDraft(episode.projectIds));
                         setDialog({ type: "update", episode });
                       }}
@@ -650,6 +708,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       <button
                         type="button"
                         onClick={() => {
+                          setCompactDialog(true);
                           setDraft(newDraft(selectedEpisode.projectIds));
                           setDialog({ type: "update", episode: selectedEpisode });
                         }}
@@ -660,6 +719,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       <button
                         type="button"
                         onClick={() => {
+                          setCompactDialog(true);
                           setDraft({
                             ...newDraft(selectedEpisode.projectIds),
                             trend: "resolved",
@@ -788,6 +848,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               void submitCreate();
             }}
           >
+            <DialogModeSwitch compact={compactDialog} onChange={setCompactDialog} />
             <div className="mb-4 flex flex-wrap gap-2">
               {suggestions.map((suggestion) => (
                 <button
@@ -814,17 +875,18 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                 placeholder={t("nameExample")}
               />
             </label>
-            <div className="mb-4">
+            {!compactDialog && <div className="mb-4">
               <HealthLinksInput
                 label={t("episodeLinks")}
                 value={episodeUrls}
                 onChange={setEpisodeUrls}
               />
-            </div>
+            </div>}
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
               includeTrend={false}
+              showDetails={!compactDialog}
             />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
@@ -853,6 +915,12 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                   key={episode.id}
                   type="button"
                   onClick={() => {
+                    const hasDraftDetails = Boolean(
+                      dialog.draft.urls.trim() ||
+                        dialog.draft.projectIds.length > 0 ||
+                        episodeUrls.trim(),
+                    );
+                    setCompactDialog(!hasDraftDetails);
                     setSelectedId(episode.id);
                     setDraft(dialog.draft);
                     setPendingEpisodeUrls(episodeUrls);
@@ -908,12 +976,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               );
             }}
           >
+            <DialogModeSwitch compact={compactDialog} onChange={setCompactDialog} />
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
               includeTrend={draft.trend !== "resolved"}
+              showDetails={!compactDialog}
             />
-            {pendingEpisodeUrls !== null && (
+            {!compactDialog && pendingEpisodeUrls !== null && (
               <div className="mt-4">
                 <HealthLinksInput
                   label={t("additionalLinks")}
@@ -947,6 +1017,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               draft={draft}
               setDraft={setDraft}
               includeTrend={false}
+              showDetails
             />
             <p className="mt-3 text-sm text-gray-500">
               {t("reopenHelp")}
@@ -1001,6 +1072,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               draft={draft}
               setDraft={setDraft}
               includeTrend
+              showDetails
             />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
