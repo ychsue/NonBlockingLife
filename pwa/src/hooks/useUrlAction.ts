@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
-import { applyChange, db } from "../db/index";
+import { applyChange } from "../db/index";
 import { useAppStore } from "../store/appStore";
 import Utils from "../../../gas/src/Utils";
 import { interruptTask } from "../utils/taskFlow";
 import _ from "lodash";
+import { resolveHealthUrlContext } from "../utils/healthNavigation";
+
+export { resolveHealthUrlContext } from "../utils/healthNavigation";
 
 export type SheetName =
   | "inbox"
@@ -372,35 +375,4 @@ function generateRecordId(
     default:
       return Utils.generateId("X");
   }
-}
-
-export async function resolveHealthUrlContext(
-  params: URLSearchParams,
-): Promise<HealthUrlContext> {
-  const requestedView = params.get("view");
-  const requestedEpisodeId = params.get("episodeId")?.trim();
-  const requestedProjectId = params.get("projectId")?.trim();
-  let episodeId: string | undefined;
-  let projectId: string | undefined;
-
-  if (requestedEpisodeId) {
-    const episode = await db.episodes.get(requestedEpisodeId);
-    if (episode?.kind === "health") episodeId = episode.id;
-  }
-
-  if (requestedProjectId) {
-    const project = await db.projects.get(requestedProjectId);
-    if (project) projectId = project.id;
-  }
-
-  const view =
-    requestedView === "detail" && episodeId !== undefined
-      ? "detail"
-      : "overview";
-
-  return {
-    view,
-    ...(view === "detail" && episodeId ? { episodeId } : {}),
-    ...(projectId ? { projectId } : {}),
-  };
 }

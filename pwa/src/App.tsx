@@ -81,9 +81,8 @@ export default function App() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
-  const [healthUrlContext, setHealthUrlContext] = useState<HealthUrlContext>({
-    view: "overview",
-  });
+  const healthUrlContext = useAppStore((state) => state.healthUrlContext);
+  const setHealthUrlContext = useAppStore((state) => state.setHealthUrlContext);
   const productTourState = useProductTour(currentSheet);
   const {
     activeTour,
@@ -725,7 +724,7 @@ export default function App() {
         setHealthUrlContext(healthContext);
       }
     },
-    [setCurrentSheet],
+    [setCurrentSheet, setHealthUrlContext],
   );
 
   // 監聽 iPhone Shortcut URL 參數

@@ -14,6 +14,7 @@ import {
 } from "./shortcutUtils";
 import { chooseTaskUrl } from "./taskUrlUtils";
 import { openTaskUrl } from "./taskUrlUtils";
+import { isHealthTaskLink } from "./healthTaskLink";
 import { useDialogStore } from "../store/dialogStore";
 import { parseToMinutes } from "./candidateUtils";
 import { useAppStore } from "../store/appStore";
@@ -197,11 +198,14 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
   const selectedTaskUrl = shouldOpenUrl
     ? await chooseTaskUrl(candidate.url)
     : null;
+  const internalHealthUrl = selectedTaskUrl && isHealthTaskLink(selectedTaskUrl)
+    ? selectedTaskUrl
+    : null;
 
   if (plannedTimerMinutes > 0) {
     const shortcutConfig = getShortcutConfig("start");
     shortcutConfig.timerMinutes = plannedTimerMinutes;
-    if (selectedTaskUrl) {
+    if (selectedTaskUrl && !internalHealthUrl) {
       shortcutConfig.url = selectedTaskUrl;
     }
 
@@ -223,6 +227,7 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
               candidate.taskId,
               shortcutConfig,
             );
+            if (internalHealthUrl) void openTaskUrl(internalHealthUrl);
           } else if (selectedTaskUrl) {
             void openTaskUrl(selectedTaskUrl, true);
           }
@@ -233,6 +238,7 @@ export async function startTask(candidate: SelectionCacheItem, note: string) {
         candidate.taskId,
         shortcutConfig,
       );
+      if (internalHealthUrl) void openTaskUrl(internalHealthUrl);
     }
   } else if (selectedTaskUrl) {
     // 當沒有計時器時，直接開啟 URL

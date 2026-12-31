@@ -251,6 +251,7 @@ export interface HealthEpisode {
   createdAt: number;
   updatedAt: number;
   projectIds?: string[];
+  urls?: string[];
 }
 
 export type HealthTrend = "worse" | "same" | "better" | "resolved";
@@ -269,6 +270,7 @@ export interface HealthObservation {
   statusTransition?: EpisodeStatusTransition;
   note?: string;
   projectIds?: string[];
+  urls?: string[];
 }
 
 export type AppLogLevel = "info" | "warn" | "error";

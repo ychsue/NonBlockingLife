@@ -1,10 +1,12 @@
 # Journal
 
+## [2026-12-31] 初步phase 1 能動，但還要經過使用，來決定怎樣才好用
+
 ## [2026-12-30] 準備開始實作 health 模組 MVP
 [11:15] 先 commit phase0
 [15:03] 初步顯示整個 health 的運作
 [17:17] [x] bug 修正 ProjectTreeView 的拖放邏輯，修正 touch drag 的判斷條件。
-[17:44] [ ] ProjectTree 在選取後儲存變更，雖然選取的都有出現，但是，有時，再進去看那個 tree 還是舊的
+[17:44] [x] ProjectTree 在選取後儲存變更，雖然選取的都有出現，但是，有時，再進去看那個 tree 還是舊的
 
 ## [2026-12-26] 開始設計 health 模組
 [2026-12-29] [第一輪討論](Discussion/project/loop1/discussion_20261228_health_mvp_loop1_synthesis.md)

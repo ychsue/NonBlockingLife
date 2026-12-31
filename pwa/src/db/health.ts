@@ -5,6 +5,7 @@ import type {
   HealthObservation,
   HealthTrend,
 } from "./schema.js";
+import { validateHealthUrls } from "../utils/healthLinks.js";
 
 export interface CreateHealthEpisodeInput {
   id: string;
@@ -15,6 +16,8 @@ export interface CreateHealthEpisodeInput {
   score?: number;
   note?: string;
   projectIds?: string[];
+  urls?: string[];
+  observationUrls?: string[];
 }
 
 export interface AddHealthObservationInput {
@@ -27,6 +30,7 @@ export interface AddHealthObservationInput {
   statusTransition?: EpisodeStatusTransition;
   note?: string;
   projectIds?: string[];
+  urls?: string[];
 }
 
 export interface UpdateHealthObservationInput {
@@ -35,6 +39,7 @@ export interface UpdateHealthObservationInput {
   note?: string;
   trend?: HealthTrend;
   projectIds?: string[];
+  urls?: string[];
 }
 
 export interface HealthEpisodeSummary {
@@ -89,6 +94,7 @@ export async function createHealthEpisode(
     createdAt,
     updatedAt: createdAt,
     projectIds: input.projectIds,
+    urls: validateHealthUrls(input.urls),
   };
   const observation: HealthObservation = {
     id: input.observationId,
@@ -101,6 +107,7 @@ export async function createHealthEpisode(
     score: input.score,
     note: input.note,
     projectIds: input.projectIds,
+    urls: validateHealthUrls(input.observationUrls),
   };
 
   await db.transaction(
@@ -144,6 +151,7 @@ export async function addHealthObservation(
     statusTransition: input.statusTransition,
     note: input.note,
     projectIds: input.projectIds,
+    urls: validateHealthUrls(input.urls),
   };
 
   await db.transaction(
@@ -296,6 +304,28 @@ export async function updateHealthEpisodeProjects(
   if (updated === 0) throw new Error("episode not found");
 }
 
+export async function updateHealthEpisodeUrls(
+  episodeId: string,
+  urls: string[],
+): Promise<void> {
+  const updated = await db.episodes.update(episodeId, {
+    urls: validateHealthUrls(urls),
+    updatedAt: Date.now(),
+  });
+  if (updated === 0) throw new Error("episode not found");
+}
+
+export async function updateHealthObservationUrls(
+  observationId: string,
+  urls: string[],
+): Promise<void> {
+  const updated = await db.observations.update(observationId, {
+    urls: validateHealthUrls(urls),
+    updatedAt: Date.now(),
+  });
+  if (updated === 0) throw new Error("observation not found");
+}
+
 export async function updateHealthObservation(
   observationId: string,
   input: UpdateHealthObservationInput,
@@ -333,6 +363,7 @@ export async function updateHealthObservation(
         trend: input.trend,
         note: input.note,
         projectIds: input.projectIds,
+        urls: input.urls === undefined ? observation.urls : validateHealthUrls(input.urls),
         updatedAt: Date.now(),
       });
     },

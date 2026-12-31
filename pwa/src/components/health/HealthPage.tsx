@@ -8,7 +8,9 @@ import {
   getHealthEpisodeSummaries,
   updateHealthEpisodeName,
   updateHealthEpisodeProjects,
+  updateHealthEpisodeUrls,
   updateHealthObservation,
+  updateHealthObservationUrls,
   type HealthEpisodeSummary,
 } from "../../db/index";
 import type {
@@ -19,6 +21,16 @@ import type {
 import type { HealthUrlContext } from "../../hooks/useUrlAction";
 import { BaseDialog } from "../tables/BaseDialog";
 import { ProjectTreeSelector } from "../ProjectTreeSelector";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { useAppStore } from "../../store/appStore";
+import {
+  buildHealthEpisodeMarkdown,
+  downloadHealthMarkdown,
+} from "../../utils/healthExport";
+import { recentHealthSuggestions } from "../../utils/healthLinks";
+import { HealthLinksInput, HealthLinksList } from "./HealthLinks";
+import { EpisodeTaskAction } from "./EpisodeTaskAction";
 
 type HealthFilter = "all" | "active" | "resolved";
 type DialogState =
@@ -29,6 +41,9 @@ type DialogState =
   | { type: "edit-name"; episode: HealthEpisode }
   | { type: "edit-projects"; episode: HealthEpisode }
   | { type: "edit-observation"; observation: HealthObservation }
+  | { type: "edit-episode-urls"; episode: HealthEpisode }
+  | { type: "edit-observation-urls"; observation: HealthObservation }
+  | { type: "export"; episode: HealthEpisode }
   | null;
 
 interface ObservationDraft {
@@ -37,6 +52,7 @@ interface ObservationDraft {
   note: string;
   projectIds: string[];
   trend: HealthTrend | "";
+  urls: string;
 }
 
 function createId(prefix: string): string {
@@ -72,6 +88,7 @@ function newDraft(projectIds: string[] = []): ObservationDraft {
     note: "",
     projectIds: [...projectIds],
     trend: "",
+    urls: "",
   };
 }
 
@@ -192,6 +209,11 @@ function ObservationFields({
           className="mt-1 block min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
         />
       </label>
+      <HealthLinksInput
+        label="本次紀錄連結"
+        value={draft.urls}
+        onChange={(urls) => setDraft({ ...draft, urls })}
+      />
       <div className="block text-sm">
         Project（選填，不會阻塞儲存）
         <ProjectTreeSelector
@@ -222,6 +244,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [episodeUrls, setEpisodeUrls] = useState("");
+  const [editUrls, setEditUrls] = useState("");
+  const [exportDoctorNote, setExportDoctorNote] = useState("");
+  const [includeExportProjects, setIncludeExportProjects] = useState(false);
+  const [includeExportUrls, setIncludeExportUrls] = useState(false);
+  const [showExportPreview, setShowExportPreview] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
+  const projects = useAppStore((state) => state.projects);
 
   const load = useCallback(async () => {
     const nextSummaries = await getHealthEpisodeSummaries();
@@ -266,12 +296,42 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       ),
     [filter, summaries],
   );
+  const suggestions = useMemo(
+    () => recentHealthSuggestions(summaries.map(({ episode }) => episode)),
+    [summaries],
+  );
 
   const closeDialog = () => {
     setDialog(null);
     setError("");
     setDraft(newDraft(context.projectId ? [context.projectId] : []));
   };
+
+  const openExport = (episode: HealthEpisode) => {
+    setExportDoctorNote("");
+    setIncludeExportProjects(false);
+    setIncludeExportUrls(false);
+    setShowExportPreview(false);
+    setExportMessage("");
+    setDialog({ type: "export", episode });
+  };
+
+  const exportMarkdown = useMemo(() => {
+    if (dialog?.type !== "export") return "";
+    return buildHealthEpisodeMarkdown(dialog.episode, observations, {
+      doctorNote: exportDoctorNote,
+      includeProjects: includeExportProjects,
+      includeUrls: includeExportUrls,
+      projects,
+    });
+  }, [
+    dialog,
+    exportDoctorNote,
+    includeExportProjects,
+    includeExportUrls,
+    observations,
+    projects,
+  ]);
 
   const refresh = async (episodeId?: string) => {
     await load();
@@ -280,6 +340,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
 
   const openCreate = () => {
     setName("");
+    setEpisodeUrls("");
     setDraft(newDraft(context.projectId ? [context.projectId] : []));
     setDialog({ type: "create" });
   };
@@ -315,6 +376,8 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         score: parseScore(draft.score),
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
+        urls: episodeUrls.split("\n"),
+        observationUrls: draft.urls.split("\n"),
       });
       setDialog(null);
       await refresh(episodeId);
@@ -347,6 +410,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         statusTransition: transition,
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
+        urls: draft.urls.split("\n"),
       });
       setDialog(null);
       await refresh(episode.id);
@@ -381,6 +445,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         trend: draft.trend || undefined,
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
+        urls: draft.urls.split("\n"),
       });
       setDialog(null);
       await refresh(observation.targetId);
@@ -561,6 +626,22 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                   </div>
                 </div>
 
+                <div className="mt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">狀況連結</h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditUrls((selectedEpisode.urls ?? []).join("\n"));
+                        setDialog({ type: "edit-episode-urls", episode: selectedEpisode });
+                      }}
+                      className="rounded-lg border border-gray-200 px-2 py-1 text-xs"
+                    >
+                      編輯連結
+                    </button>
+                  </div>
+                  <HealthLinksList urls={selectedEpisode.urls} />
+                </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   {selectedEpisode.status === "active" ? (
                     <>
@@ -601,10 +682,20 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                     </button>
                   )}
                 </div>
+                <EpisodeTaskAction key={selectedEpisode.id} episode={selectedEpisode} />
               </div>
 
               <div className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
-                <h3 className="font-semibold">時間軸</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-semibold">時間軸</h3>
+                  <button
+                    type="button"
+                    onClick={() => openExport(selectedEpisode)}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium"
+                  >
+                    匯出 Markdown
+                  </button>
+                </div>
                 <div className="mt-4 space-y-4">
                   {observations.map((observation) => (
                     <div
@@ -634,11 +725,23 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                               {observation.note}
                             </p>
                           )}
+                          <HealthLinksList urls={observation.urls} />
                           <p className="mt-1 text-xs text-gray-400">
                             寫入於 {formatTime(observation.createdAt)}
                           </p>
                         </div>
-                        {!observation.statusTransition && (
+                        {observation.statusTransition ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditUrls((observation.urls ?? []).join("\n"));
+                              setDialog({ type: "edit-observation-urls", observation });
+                            }}
+                            className="shrink-0 rounded-lg border border-gray-200 px-2 py-1 text-xs"
+                          >
+                            編輯連結
+                          </button>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => {
@@ -653,6 +756,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                                 note: observation.note ?? "",
                                 projectIds: observation.projectIds ?? [],
                                 trend: observation.trend ?? "",
+                                urls: (observation.urls ?? []).join("\n"),
                               });
                               setDialog({
                                 type: "edit-observation",
@@ -683,7 +787,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             }}
           >
             <div className="mb-4 flex flex-wrap gap-2">
-              {["頭痛", "肚子痛", "喉嚨痛", "疲倦"].map((suggestion) => (
+              {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
@@ -708,6 +812,13 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                 placeholder="例如：頭痛"
               />
             </label>
+            <div className="mb-4">
+              <HealthLinksInput
+                label="狀況連結"
+                value={episodeUrls}
+                onChange={setEpisodeUrls}
+              />
+            </div>
             <ObservationFields
               draft={draft}
               setDraft={setDraft}
@@ -884,6 +995,41 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         </Dialog>
       )}
 
+      {(dialog?.type === "edit-episode-urls" ||
+        dialog?.type === "edit-observation-urls") && (
+        <Dialog title="編輯連結" onClose={closeDialog}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void (async () => {
+                setSaving(true);
+                setError("");
+                try {
+                  if (dialog.type === "edit-episode-urls") {
+                    await updateHealthEpisodeUrls(dialog.episode.id, editUrls.split("\n"));
+                    await refresh(dialog.episode.id);
+                  } else {
+                    await updateHealthObservationUrls(dialog.observation.id, editUrls.split("\n"));
+                    await refresh(dialog.observation.targetId);
+                  }
+                  setDialog(null);
+                } catch (reason) {
+                  setError(reason instanceof Error ? reason.message : String(reason));
+                } finally {
+                  setSaving(false);
+                }
+              })();
+            }}
+          >
+            <HealthLinksInput label="連結" value={editUrls} onChange={setEditUrls} />
+            {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+            <button type="submit" disabled={saving} className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-50">
+              儲存
+            </button>
+          </form>
+        </Dialog>
+      )}
+
       {dialog?.type === "edit-projects" && (
         <Dialog title={`修改「${dialog.episode.name}」的 Project`} onClose={closeDialog}>
           <p className="mb-4 text-sm text-gray-500">
@@ -925,6 +1071,92 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
           >
             儲存
           </button>
+        </Dialog>
+      )}
+
+      {dialog?.type === "export" && (
+        <Dialog title={`匯出「${dialog.episode.name}」`} onClose={closeDialog}>
+          <label className="block text-sm font-medium">
+            給醫師的說明（選填）
+            <textarea
+              value={exportDoctorNote}
+              onChange={(event) => setExportDoctorNote(event.target.value)}
+              className="mt-1 min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
+              placeholder="例如：近期服用藥物、想請醫師特別確認的事項"
+            />
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={includeExportProjects}
+              onChange={(event) =>
+                setIncludeExportProjects(event.target.checked)
+              }
+            />
+            包含 Project 名稱
+          </label>
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={includeExportUrls}
+              onChange={(event) => setIncludeExportUrls(event.target.checked)}
+            />
+            包含連結（網址可能含有敏感資訊）
+          </label>
+          <p className="mt-1 text-xs text-gray-500">此選項只控制連結欄位；備註內的網址仍會匯出。</p>
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setShowExportPreview(true)}
+              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white"
+            >
+              預覽
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(exportMarkdown);
+                  setExportMessage("已複製 Markdown");
+                } catch (reason) {
+                  setExportMessage(
+                    `複製失敗：${reason instanceof Error ? reason.message : String(reason)}`,
+                  );
+                }
+              }}
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              複製
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                downloadHealthMarkdown(dialog.episode, exportMarkdown)
+              }
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              下載 .md
+            </button>
+            <button
+              type="button"
+              onClick={closeDialog}
+              className="ml-auto rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              取消
+            </button>
+          </div>
+          {exportMessage && (
+            <p className="mt-2 text-sm text-gray-600" role="status">
+              {exportMessage}
+            </p>
+          )}
+          {showExportPreview && (
+            <div className="prose prose-sm mt-4 max-h-[45vh] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {exportMarkdown}
+              </ReactMarkdown>
+            </div>
+          )}
         </Dialog>
       )}
     </section>

@@ -10,7 +10,9 @@ import {
   getHealthEpisodeSummaries,
   updateHealthEpisodeName,
   updateHealthEpisodeProjects,
+  updateHealthEpisodeUrls,
   updateHealthObservation,
+  updateHealthObservationUrls,
 } from "../health.js";
 import { db } from "../schema.js";
 import { SYNC_TABLES } from "../../utils/syncUtils.js";
@@ -363,5 +365,69 @@ describe("health phase 0 data", () => {
     expect(await db.observations.get("observation-1")).toMatchObject({
       projectIds: ["project-a"],
     });
+  });
+
+  it("persists separate links and permits editing transition links without changing history", async () => {
+      await createHealthEpisode({
+        id: "episode-links",
+        observationId: "first",
+        name: "頭痛",
+        occurredAt: 1000,
+        urls: [" https://example.com/notion "],
+        observationUrls: ["https://example.com/image.png"],
+      });
+      await addHealthObservation({
+        id: "end",
+        episodeId: "episode-links",
+        occurredAt: 2000,
+        statusTransition: "resolved",
+        urls: ["https://example.com/end"],
+      });
+      await updateHealthEpisodeUrls("episode-links", ["https://example.com/updated"]);
+      await updateHealthObservationUrls("end", ["https://example.com/new"]);
+      expect((await db.episodes.get("episode-links"))?.urls).toEqual(["https://example.com/updated"]);
+      expect((await db.observations.get("first"))?.urls).toEqual(["https://example.com/image.png"]);
+      expect(await db.observations.get("end")).toMatchObject({
+        statusTransition: "resolved",
+        occurredAt: 2000,
+        urls: ["https://example.com/new"],
+      });
+      await updateHealthObservation("first", { occurredAt: 1000 });
+      expect((await db.observations.get("first"))?.urls).toEqual(["https://example.com/image.png"]);
+      await updateHealthObservation("first", {
+        occurredAt: 1000,
+        urls: [],
+      });
+      expect((await db.observations.get("first"))?.urls).toBeUndefined();
+    });
+
+  it("rejects unsafe or invalid URLs without saving the episode", async () => {
+      await expect(createHealthEpisode({
+        id: "bad",
+        observationId: "bad-observation",
+        name: "頭痛",
+        occurredAt: 1000,
+        observationUrls: ["javascript:alert(1)"],
+      })).rejects.toThrow();
+      expect(await db.episodes.get("bad")).toBeUndefined();
+      await expect(updateHealthEpisodeUrls("missing", ["javascript:alert(1)"])).rejects.toThrow();
+    });
+
+  it("retains Markdown links and surrounding text through creation and updates", async () => {
+    const text = "[Yahoo](https://example.com)\n[Google](https://example.org)\n說明文字\n[紀錄](?sheet=health&action=navigate&view=detail&episodeId=episode-md)";
+    await createHealthEpisode({
+      id: "episode-md",
+      observationId: "observation-md",
+      name: "測試",
+      occurredAt: 1000,
+      urls: text.split("\n"),
+      observationUrls: text.split("\n"),
+    });
+    expect((await db.episodes.get("episode-md"))?.urls?.join("\n")).toBe(text);
+    expect((await db.observations.get("observation-md"))?.urls?.join("\n")).toBe(text);
+    await updateHealthEpisodeUrls("episode-md", text.split("\n"));
+    await updateHealthObservation("observation-md", { occurredAt: 1000, urls: text.split("\n") });
+    expect((await db.episodes.get("episode-md"))?.urls?.join("\n")).toBe(text);
+    expect((await db.observations.get("observation-md"))?.urls?.join("\n")).toBe(text);
   });
 });

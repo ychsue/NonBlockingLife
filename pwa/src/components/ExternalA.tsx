@@ -1,5 +1,6 @@
 import { useAppStore } from "../store/appStore";
 import { openTaskUrl, parseTaskUrls } from "../utils/taskUrlUtils";
+import { isHealthTaskLink, openHealthTaskLink } from "../utils/healthTaskLink";
 
 interface ExternalAProps {
   href: string;
@@ -34,10 +35,19 @@ export function ExternalA({
     parsed.links.length === 1 &&
     parsed.issues.length === 0;
   const linkHref = isSingleDirectLink ? parsed.links[0].href : undefined;
+  const hasNativeHref = !canOpenExternal && !!linkHref;
 
   return (
     <a
       href={canOpenExternal ? undefined : linkHref}
+      role={hasNativeHref ? undefined : "link"}
+      tabIndex={hasNativeHref ? undefined : rest.disabled ? -1 : 0}
+      onKeyDown={(event) => {
+        if (!hasNativeHref && event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.click();
+        }
+      }}
       onClick={(event) => {
         if (rest.disabled) {
           event.preventDefault();
@@ -45,6 +55,13 @@ export function ExternalA({
         }
         onClick?.(event);
         if (event.defaultPrevented) return;
+
+        if (linkHref && isHealthTaskLink(linkHref)) {
+          event.preventDefault();
+          event.stopPropagation();
+          void openHealthTaskLink(linkHref);
+          return;
+        }
 
         if (canOpenExternal || !isSingleDirectLink) {
           event.preventDefault();

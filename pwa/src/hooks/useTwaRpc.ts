@@ -61,7 +61,8 @@ export function useTwaRpc() {
             // 這裡可以加入處理 host 發送的 url-action 的邏輯
             console.debug("useTwaRpc::Received host url-action:", req.dataObj);
             executeUrlActionFromUrl(req.dataObj.url, {
-              onNavigate: (sheet, byAction) => {
+              onNavigate: (sheet, byAction, healthContext) => {
+                if (healthContext) useAppStore.getState().setHealthUrlContext(healthContext);
                 useAppStore.getState().setCurrentSheet(sheet, byAction);
               },
               clientId: "host",

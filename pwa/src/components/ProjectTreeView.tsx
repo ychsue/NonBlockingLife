@@ -12,6 +12,7 @@ import "drag-drop-touch";
 import _ from "lodash";
 import { useAppStore } from "../store/appStore";
 import { EditIcon,PlusIcon, DeleteIcon, VerticalLargeDotsIcon, FolderIcon } from "./svgIcons";
+import { consolidateProjectChanges } from "../utils/projectChangeUtils";
 const CLIENT_ID = "PROJECT_TREE_VIEW";
 
 export interface ProjectTreeViewProps {
@@ -56,7 +57,6 @@ export function ProjectTreeView({
   const touchTargetNodeIdRef = useRef<string | null>(null);
   const originalProjects = useRef<ProjectItem[]>([]);
 
-  const projects = useAppStore((state) => state.projects);
   const setProjects = useAppStore((state) => state.setProjects);
 
   useEffect(() => {
@@ -67,24 +67,26 @@ export function ProjectTreeView({
     return () => media.removeEventListener("change", update);
   }, []);
 
-  // 當外部的 iniSelectedIds 改變時，內部的 selectedIds 也會同步更新
   useEffect(() => {
-    setSelectedIds(iniSelectedIds);
-  }, [iniSelectedIds]);
-
-  useEffect(() => {
-    const getNodeMap = async () => {
-      const projects = await db.projects.toArray();
-      originalProjects.current = projects;
-      setCurrentProjects(projects);
+    let cancelled = false;
+    const load = async () => {
+      const nextProjects = await db.projects.toArray();
+      if (cancelled) return;
+      originalProjects.current = nextProjects;
+      setCurrentProjects(nextProjects);
       const updatedSelectedIds = _.union(
         iniSelectedIds,
-        iniSelectedIds.flatMap((id) => getAllSubProjectIds(projects, id)),
+        iniSelectedIds.flatMap((id) =>
+          getAllSubProjectIds(nextProjects, id),
+        ),
       );
       setSelectedIds(updatedSelectedIds);
     };
-    getNodeMap();
-  }, []);
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [iniSelectedIds]);
 
   /**
    * 確保選中的項目包含所有子項目，避免不符合樹狀結構的邏輯
@@ -756,32 +758,7 @@ export function ProjectTreeView({
   }
 
   async function handleConfirm(): Promise<void> {
-    const groupedChangeLogs = _.groupBy(changeLogs, "recordId");
-    const consolidatedChangeLogs = Object.values(groupedChangeLogs)
-      .map((group) => {
-        if (group[0].op === "add") {
-          if (group[group.length - 1].op === "delete") return null;
-          const consolidatedAdd = group.reduce((acc, log, index) => {
-            if (index === 0) return { ...acc, ...log };
-            if (log.op === "update") return { ...acc, ...log.patch };
-            return acc;
-          }, {} as ApplyChangeParams);
-          consolidatedAdd.op = "add";
-          return consolidatedAdd;
-        } else if (group[0].op === "update") {
-          if (group[group.length - 1].op === "delete")
-            return group[group.length - 1];
-          const consolidatedUpdate = group.reduce((acc, log, index) => {
-            if (index === 0) return { ...acc, ...log };
-            if (log.op === "update") return { ...acc, ...log.patch };
-            return acc;
-          }, {} as ApplyChangeParams);
-          consolidatedUpdate.op = "update";
-          return consolidatedUpdate;
-        }
-        return group[group.length - 1];
-      })
-      .filter((log): log is ApplyChangeParams => !!log);
+    const consolidatedChangeLogs = consolidateProjectChanges(changeLogs);
 
     // 同步包含 db.projects 和 db.change_log
     await db.transaction("rw", [db.projects, db.change_log], async () => {
@@ -789,9 +766,7 @@ export function ProjectTreeView({
         await applyChange(change);
       }
       const prjs = await db.projects.toArray();
-      if (!_.isEqual(projects, prjs)) {
-        setProjects(prjs);
-      }
+      setProjects(prjs);
     });
 
     onConfirm({

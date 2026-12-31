@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { SheetName } from "../hooks/useUrlAction";
+import type { HealthUrlContext, SheetName } from "../hooks/useUrlAction";
 import { ChangeLogEntry, Dashboard, db, ProjectItem } from "../db/schema";
 import type { SupportedLocale } from "../i18n";
 import { debounce } from "lodash";
@@ -178,6 +178,8 @@ export interface GlobalToast {
 }
 
 interface AppState {
+  healthUrlContext: HealthUrlContext;
+  setHealthUrlContext: (context: HealthUrlContext) => void;
   // 当前选中的页签
   currentSheet: AppSheet;
   setCurrentSheet: (
@@ -292,6 +294,8 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
+  healthUrlContext: { view: "overview" },
+  setHealthUrlContext: (healthUrlContext) => set({ healthUrlContext }),
   currentSheet: getInitialCurrentSheet(),
   setCurrentSheet: (sheet, byAction: "share-to-inbox" | null = null) => {
     getStorage()?.setItem(LAST_VISITED_SHEET_KEY, sheet);

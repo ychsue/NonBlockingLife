@@ -2,6 +2,7 @@ import { useDialogStore } from "../store/dialogStore";
 import { useAppStore } from "../store/appStore";
 import { openExternalHref } from "./shortcutUtils";
 import { getT } from "../i18n";
+import { isHealthTaskLink, openHealthTaskLink } from "./healthTaskLink";
 
 export interface TaskUrlLink {
   label: string;
@@ -223,5 +224,6 @@ export async function openTaskUrl(
   newTab = true,
 ): Promise<void> {
   const href = await chooseTaskUrl(value);
-  if (href) openExternalHref(href, newTab);
+  if (href && isHealthTaskLink(href)) await openHealthTaskLink(href);
+  else if (href) openExternalHref(href, newTab);
 }

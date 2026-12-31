@@ -22,6 +22,8 @@ export {
   getHealthEpisodeSummaries,
   updateHealthEpisodeName,
   updateHealthEpisodeProjects,
+  updateHealthEpisodeUrls,
+  updateHealthObservationUrls,
   updateHealthObservation,
   type AddHealthObservationInput,
   type CreateHealthEpisodeInput,
