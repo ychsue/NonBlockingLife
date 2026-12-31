@@ -137,7 +137,8 @@ export default function App() {
       "PWA Updated": "PWA Updated",
       "To New Version":
         `The update is version ${import.meta.env.__APP_VERSION__}` +
-        "\n\r**Please note**: You can also download [this App](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife) from Flathub, and you can provide multiple URLs using markdown.",
+        "\n\r**Please note**: 🎉Happy New Year!\n\r" +
+        "The update adds [🩺 Health](?sheet=health) for quick health tracking and simplifies the Tabs.",
       "openDialog.clockNotSelected.message":
         "Please select a clock app in the APP settings before setting an alarm.",
       "openDialog.exactAlarmPermission.title":
@@ -158,7 +159,8 @@ export default function App() {
       "PWA Updated": "PWA 已更新",
       "To New Version":
         `此次更新為${import.meta.env.__APP_VERSION__}` +
-        "\n\r**注意**：[Flathub 上](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife)也可下載了，此外，可以裡用markdown 給定多個 url。",
+        "\n\r**注意**：🎉新年快樂！\n\r" +
+        "新增[🩺不舒服](?sheet=health)以快速記錄健康狀況，順便讓Tabs更簡潔。",
       "openDialog.clockNotSelected.title": "未選擇時鐘應用",
       "openDialog.clockNotSelected.message":
         "請先由APP設定選擇一個時鐘應用以設定鬧鐘。",
@@ -180,7 +182,8 @@ export default function App() {
       "PWA Updated": "PWA が更新されました",
       "To New Version":
         `今回の更新はバージョン ${import.meta.env.__APP_VERSION__} です` +
-        "\n\r**注意**：[Flathub 上](https://flathub.org/zh-Hant/apps/io.github.ychsue.nonblockinglife)もダウンロード可能です。また、複数の URL を markdown で指定できます。",
+        "\n\r**注意**：🎉新年快樂！\n\r" +
+        "今回の更新では[🩺不舒服](?sheet=health)が追加され、健康状況を素早く記録できるようになり、Tabsも簡潔になりました。",
       "openDialog.clockNotSelected.title": "時計アプリが選択されていません",
       "openDialog.clockNotSelected.message":
         "アラームを設定する前に、APPの設定で時計アプリを選択してください。",
