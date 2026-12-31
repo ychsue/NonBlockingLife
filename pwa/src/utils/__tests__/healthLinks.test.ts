@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthEpisode } from "../../db/schema";
-import { parseHealthLinks, recentHealthSuggestions, validateHealthUrls } from "../healthLinks";
+import { mergeHealthUrls, parseHealthLinks, recentHealthSuggestions, validateHealthUrls } from "../healthLinks";
 
 function episode(name: string, createdAt: number, startedAt: number): HealthEpisode {
   return {
@@ -45,5 +45,13 @@ describe("health suggestions and links", () => {
     ]);
     expect(() => validateHealthUrls(["[unsafe](javascript:alert(1))"])).toThrow();
     expect(() => validateHealthUrls(["[broken](https://example.com"])).toThrow();
+  });
+
+  it("keeps Markdown and plain links accessible when they are combined", () => {
+    const url = "https://example.com/a](b)";
+    const merged = mergeHealthUrls(["[Note](https://example.com/note)"], [url]);
+    expect(parseHealthLinks((merged ?? []).join("\n")).links.map((link) => link.href)).toEqual([
+      "https://example.com/note", url,
+    ]);
   });
 });

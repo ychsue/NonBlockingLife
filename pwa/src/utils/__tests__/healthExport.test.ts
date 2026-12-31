@@ -72,6 +72,11 @@ describe("buildHealthEpisodeMarkdown", () => {
     expect(markdown).toContain("| Project |");
   });
 
+  it("exports timeline headings in the selected language", () => {
+    expect(buildHealthEpisodeMarkdown(episode, observations, { locale: "en" })).toContain("## Timeline");
+    expect(buildHealthEpisodeMarkdown(episode, observations, { locale: "ja" })).toContain("## タイムライン");
+  });
+
   it("includes structured URLs only when explicitly requested", () => {
     const linkedEpisode = { ...episode, urls: ["https://example.com/episode"] };
     const linkedObservations = [

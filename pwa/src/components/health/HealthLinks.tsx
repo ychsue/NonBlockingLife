@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ExternalA } from "../ExternalA";
 import { parseHealthLinks } from "../../utils/healthLinks";
+import { useHealthText } from "./healthText";
 
 export function HealthLinksInput({
   label,
@@ -11,10 +12,11 @@ export function HealthLinksInput({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useHealthText();
   const parsed = parseHealthLinks(value);
   return (
     <label className="block text-sm">
-      {label}（選填，每行一個網址或 Markdown 連結）
+      {label}{t("optionalLinks")}
       {value && (parsed.isMarkdown || parsed.links.length <= 1) && (
         <ExternalA
           key={value}
@@ -45,16 +47,17 @@ export function HealthLinksInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 block min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
-        placeholder="https://... 或 [名稱](https://...)"
+        placeholder={t("linkPlaceholder")}
       />
       <span className="mt-1 block text-xs text-gray-500">
-        網址可能包含敏感資訊，開啟或預覽時會連線至外部網站。
+        {t("externalWarning")}
       </span>
     </label>
   );
 }
 
 function HealthLink({ url, label }: { url: string; label: string }) {
+  const t = useHealthText();
   const [preview, setPreview] = useState(false);
   const [failed, setFailed] = useState(false);
   const canPreview = /^https?:\/\//i.test(url);
@@ -72,18 +75,18 @@ function HealthLink({ url, label }: { url: string; label: string }) {
             setPreview(!preview);
           }}
         >
-          {preview ? "收起圖片" : "預覽圖片"}
+          {preview ? t("hideImage") : t("previewImage")}
         </button>}
       </div>
       {preview && (
         failed ? (
           <p role="alert" className="mt-1 text-xs text-red-700">
-            無法載入圖片；連結可能不是圖片或需要登入。
+            {t("imageFailed")}
           </p>
         ) : (
           <img
             src={url}
-            alt="連結的圖片預覽"
+            alt={t("imageAlt")}
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
             className="mt-2 max-h-80 max-w-full rounded"
@@ -95,6 +98,7 @@ function HealthLink({ url, label }: { url: string; label: string }) {
 }
 
 export function HealthLinksList({ urls }: { urls?: string[] }) {
+  const t = useHealthText();
   if (!urls?.length) return null;
   const value = urls.join("\n");
   const parsed = parseHealthLinks(value);
@@ -102,7 +106,7 @@ export function HealthLinksList({ urls }: { urls?: string[] }) {
     <div className="mt-2">
       {parsed.isMarkdown && parsed.links.length > 1 && (
         <ExternalA href={value} className="text-sm text-blue-700 underline">
-          選擇連結
+          {t("chooseLink")}
         </ExternalA>
       )}
       <ul className="space-y-2">

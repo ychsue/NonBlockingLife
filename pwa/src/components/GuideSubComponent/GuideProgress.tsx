@@ -10,7 +10,7 @@ export function GuideProgress() {
         "li4": "✅ 與 Android 原生系統整合大致完成",
         "li5": "🚧 設法與其他平台原生系統整合",
         "li6": "🚧 改進前端介面，提升使用者體驗",
-        "li7": "🚧 Log 深度分析與身心健康整合尚未實作，現階段建議先使用 Supabase + AI 工具分析。",
+        "li7": "🚧 Log 深度分析與身心健康整合尚未實作。",
       },
       en: {
         "整合進度": "Integration Progress",
@@ -20,7 +20,7 @@ export function GuideProgress() {
         "li4": "✅ Integration with Android native system mostly completed",
         "li5": "🚧 Attempt to integrate with other platform native systems",
         "li6": "🚧 Improve front-end interface to enhance user experience",
-        "li7": "🚧 Deep log analysis and integration with mental and physical health not yet implemented, currently recommended to use Supabase + AI tools for analysis",
+        "li7": "🚧 Deep log analysis and integration with mental and physical health are not yet implemented.",
       },
       ja: {
         "整合進度": "統合の進捗",
@@ -30,7 +30,7 @@ export function GuideProgress() {
         "li4": "✅ Android ネイティブシステムとの統合はほぼ完了しました",
         "li5": "🚧 他のプラットフォームのネイティブシステムとの統合を試みる",
         "li6": "🚧 フロントエンドインターフェースを改善してユーザーエクスペリエンスを向上させる",
-        "li7": "🚧 ログの深い分析と心身の健康との統合はまだ実装されておらず、現時点では Supabase + AI ツールを使用した分析を推奨します",
+        "li7": "🚧 ログの詳細分析と心身の健康との統合はまだ実装されていません。",
       },
     });
     return (

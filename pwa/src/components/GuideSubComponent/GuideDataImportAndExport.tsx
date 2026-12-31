@@ -1,7 +1,9 @@
 import { useAppStore } from "../../store/appStore";
+import { useHealthText } from "../health/healthText";
 
 export function GuideDataImportAndExport() {
   const locale = useAppStore((state) => state.locale);
+  const tHealth = useHealthText();
   return locale === "zh-TW" ? (
     <div className="bg-white border border-gray-200 rounded-lg p-5">
       <h3 className="text-lg font-semibold text-gray-800 mb-3">
@@ -12,6 +14,7 @@ export function GuideDataImportAndExport() {
         備份，也可從備份檔案匯入資料。這對跨設備遷移、備份、AI 分析或 Excel
         檢視都很有幫助。
       </p>
+      <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">{tHealth("localOnly")} {tHealth("exportNotBackup")}</p>
 
       <div className="space-y-4">
         {/* 匯出說明 */}
@@ -119,7 +122,7 @@ export function GuideDataImportAndExport() {
               區塊）
             </li>
             <li>
-              <strong>完整備份</strong>：定期 export JSON 與 Markdown table
+              <strong>資料備份</strong>：定期 export JSON 與 Markdown table
               各一份，兼顧系統還原與人工可讀
             </li>
           </ul>
@@ -136,6 +139,7 @@ export function GuideDataImportAndExport() {
         バックアップすることをサポートしており、バックアップファイルからデータをインポートすることもできます。これは、デバイス間の移行、バックアップ、AI
         分析、または Excel での閲覧に非常に役立ちます。
       </p>
+      <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">{tHealth("localOnly")} {tHealth("exportNotBackup")}</p>
 
       <div className="space-y-4">
         {/* 匯出說明 */}
@@ -229,7 +233,7 @@ export function GuideDataImportAndExport() {
               ブロックを保持）
             </li>
             <li>
-              <strong>完全バックアップ</strong>：定期的に JSON と Markdown table
+              <strong>データのバックアップ</strong>：定期的に JSON と Markdown table
               を各 1
               つずつエクスポートし、システムの復元と人間による可読性の両方を確保
             </li>
@@ -245,6 +249,7 @@ export function GuideDataImportAndExport() {
       <p className="text-gray-700 text-sm mb-4">
         NBL supports exporting local data as JSON or Markdown table backups, and importing data from backup files. This is useful for cross-device migration, backups, AI analysis, or Excel viewing.
       </p>
+      <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">{tHealth("localOnly")} {tHealth("exportNotBackup")}</p>
 
       <div className="space-y-4">
         {/* 匯出說明 */}
@@ -326,7 +331,7 @@ export function GuideDataImportAndExport() {
               sections)
             </li>
             <li>
-              <strong>Full Backup</strong>: regularly export JSON and Markdown table
+              <strong>Data Backup</strong>: regularly export JSON and Markdown table
               each, ensuring both system restoration and human readability
             </li>
           </ul>

@@ -9,8 +9,10 @@ import {
 import { interruptTask } from "../../utils/taskFlow";
 import { notifies } from "../../utils/notification";
 import { BaseDialog } from "../tables/BaseDialog";
+import { useHealthText } from "./healthText";
 
 export function EpisodeTaskAction({ episode }: { episode: HealthEpisode }) {
+  const t = useHealthText();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -19,7 +21,7 @@ export function EpisodeTaskAction({ episode }: { episode: HealthEpisode }) {
         onClick={() => setOpen(true)}
         className="mt-2 w-full rounded-xl border border-blue-200 px-3 py-3 text-sm font-semibold text-blue-700"
       >
-        建立相關待辦
+        {t("relatedTask")}
       </button>
       {open && <EpisodeTaskDialog episode={episode} onClose={() => setOpen(false)} />}
     </>
@@ -33,7 +35,8 @@ function EpisodeTaskDialog({
   episode: HealthEpisode;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState(`追蹤${episode.name}`);
+  const t = useHealthText();
+  const [title, setTitle] = useState(() => t("followUp", { name: episode.name }));
   const [target, setTarget] = useState<HealthTaskTarget | "Inbox">("Inbox");
   const [interrupt, setInterrupt] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -48,7 +51,7 @@ function EpisodeTaskDialog({
       if (target === "Inbox") {
         await createHealthInboxItem(episode.id, title);
         useAppStore.getState().showGlobalToast({
-          message: "已加入 Inbox",
+          message: t("addedInbox"),
           duration: 4000,
         });
         onClose();
@@ -61,18 +64,18 @@ function EpisodeTaskDialog({
           const result = await interruptTask("", task);
           await useAppStore.getState().loadRunningTask();
           if (result.status !== "success") {
-            setError(`待辦已建立，但切換失敗：${result.message}`);
+            setError(t("switchFailed", { error: result.message }));
             return;
           }
           notifies.taskStarted(task.title ?? task.taskId, useAppStore.getState().locale, 30);
         } catch (reason) {
           await useAppStore.getState().loadRunningTask();
-          setError(`待辦已建立，但切換失敗：${reason instanceof Error ? reason.message : String(reason)}`);
+          setError(t("switchFailed", { error: reason instanceof Error ? reason.message : String(reason) }));
           return;
         }
       }
       useAppStore.getState().showGlobalToast({
-        message: interrupt ? "已建立並開始待辦" : "已建立待辦",
+        message: interrupt ? t("taskStarted") : t("taskCreated"),
         duration: 4000,
       });
       onClose();
@@ -92,13 +95,12 @@ function EpisodeTaskDialog({
           if (!saving && !created) void submit();
         }}
       >
-        <h2 className="text-lg font-semibold">建立相關待辦</h2>
+        <h2 className="text-lg font-semibold">{t("relatedTask")}</h2>
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          待辦名稱和連結可能依同步設定上傳，請確認是否包含敏感資訊。
-          健康紀錄僅存在本機，連結只能在有該筆紀錄的裝置開啟。
+          {t("taskWarning")}
         </p>
         <label className="block text-sm">
-          待辦名稱
+          {t("taskName")}
           <input
             autoFocus
             value={title}
@@ -107,7 +109,7 @@ function EpisodeTaskDialog({
           />
         </label>
         <label className="block text-sm">
-          加入到
+          {t("addTo")}
           <select
             value={target}
             onChange={(event) => {
@@ -116,7 +118,7 @@ function EpisodeTaskDialog({
                 setTarget(value);
                 if (value === "Inbox") setInterrupt(false);
               } else {
-                setError("不支援的目標");
+                setError(t("unsupported"));
               }
             }}
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
@@ -127,24 +129,24 @@ function EpisodeTaskDialog({
           </select>
         </label>
         {target === "Inbox" ? (
-          <p className="text-xs text-gray-500">先記下想法，之後可在 Inbox 移動到其他分類。</p>
+          <p className="text-xs text-gray-500">{t("inboxHelp")}</p>
         ) : (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={interrupt} onChange={(event) => setInterrupt(event.target.checked)} />
-            建立後立即中斷並開始此待辦
+            {t("interrupt")}
           </label>
         )}
         {target !== "Inbox" && interrupt && runningTask && (
-          <p className="text-xs text-amber-700">目前執行中的「{runningTask.title || runningTask.taskId}」會被中斷。</p>
+          <p className="text-xs text-amber-700">{t("runningWarning", { name: runningTask.title || runningTask.taskId })}</p>
         )}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex gap-2">
           <button type="button" disabled={saving} onClick={onClose} className="flex-1 rounded-xl border px-4 py-3 text-sm">
-            {created ? "關閉" : "取消"}
+            {created ? t("close") : t("cancel")}
           </button>
           {!created && (
             <button type="submit" disabled={saving || !title.trim()} className="flex-1 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
-              {saving ? "建立中…" : target === "Inbox" ? "加入 Inbox" : "建立待辦"}
+              {saving ? t("creating") : target === "Inbox" ? t("addInbox") : t("createTask")}
             </button>
           )}
         </div>

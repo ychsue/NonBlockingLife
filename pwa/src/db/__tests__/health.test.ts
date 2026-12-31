@@ -16,6 +16,7 @@ import {
 } from "../health.js";
 import { db } from "../schema.js";
 import { SYNC_TABLES } from "../../utils/syncUtils.js";
+import { parseHealthLinks } from "../../utils/healthLinks.js";
 
 describe("health phase 0 data", () => {
   beforeEach(async () => {
@@ -45,6 +46,56 @@ describe("health phase 0 data", () => {
       targetId: "episode-1",
       score: 6,
     });
+  });
+
+  it("adds draft episode links alongside an observation without losing existing Markdown or plain links", async () => {
+    await createHealthEpisode({
+      id: "ep-links",
+      observationId: "first",
+      name: "頭痛",
+      occurredAt: 1000,
+      urls: ["https://example.com/old"],
+    });
+    await addHealthObservation({
+      id: "second",
+      episodeId: "ep-links",
+      occurredAt: 2000,
+      score: 7,
+      note: "draft",
+      urls: ["https://example.com/observation"],
+      additionalEpisodeUrls: ["[Notion](https://example.com/new)"],
+    });
+    const episode = await db.episodes.get("ep-links");
+    expect(parseHealthLinks((episode?.urls ?? []).join("\n")).links.map((link) => link.href)).toEqual([
+      "https://example.com/old", "https://example.com/new",
+    ]);
+    expect(await db.observations.get("second")).toMatchObject({
+      score: 7, note: "draft", urls: ["https://example.com/observation"],
+    });
+  });
+
+  it("rolls back added episode links when the observation cannot be saved", async () => {
+    await createHealthEpisode({
+      id: "ep-links",
+      observationId: "first",
+      name: "頭痛",
+      occurredAt: 1000,
+      urls: ["https://example.com/old"],
+    });
+    await expect(addHealthObservation({
+      id: "first",
+      episodeId: "ep-links",
+      occurredAt: 2000,
+      additionalEpisodeUrls: ["https://example.com/new"],
+    })).rejects.toThrow();
+    expect((await db.episodes.get("ep-links"))?.urls).toEqual(["https://example.com/old"]);
+    await expect(addHealthObservation({
+      id: "invalid",
+      episodeId: "ep-links",
+      occurredAt: 2000,
+      additionalEpisodeUrls: ["[unsafe](javascript:alert(1))"],
+    })).rejects.toThrow();
+    expect(await db.observations.get("invalid")).toBeUndefined();
   });
 
   it("rolls back the episode if its observation cannot be inserted", async () => {

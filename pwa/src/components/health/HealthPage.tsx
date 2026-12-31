@@ -31,6 +31,7 @@ import {
 import { recentHealthSuggestions } from "../../utils/healthLinks";
 import { HealthLinksInput, HealthLinksList } from "./HealthLinks";
 import { EpisodeTaskAction } from "./EpisodeTaskAction";
+import { healthError, useHealthText, type HealthText } from "./healthText";
 
 type HealthFilter = "all" | "active" | "resolved";
 type DialogState =
@@ -66,17 +67,17 @@ function toLocalDateTime(timestamp: number): string {
   return dayjs(timestamp).format("YYYY-MM-DDTHH:mm");
 }
 
-function parseLocalDateTime(value: string): number {
+function parseLocalDateTime(value: string, t: HealthText): number {
   const timestamp = dayjs(value).valueOf();
-  if (!Number.isFinite(timestamp)) throw new Error("時間格式不正確");
+  if (!Number.isFinite(timestamp)) throw new Error(t("invalidTime"));
   return timestamp;
 }
 
-function parseScore(value: string): number | undefined {
+function parseScore(value: string, t: HealthText): number | undefined {
   if (!value.trim()) return undefined;
   const score = Number(value);
   if (!Number.isInteger(score) || score < 0 || score > 10) {
-    throw new Error("程度必須是 0 到 10 的整數");
+    throw new Error(t("invalidScore"));
   }
   return score;
 }
@@ -92,19 +93,12 @@ function newDraft(projectIds: string[] = []): ObservationDraft {
   };
 }
 
-function trendLabel(trend?: HealthTrend): string {
-  return (
-    {
-      worse: "變差",
-      same: "差不多",
-      better: "好轉",
-      resolved: "已結束",
-    } as const
-  )[trend ?? "same"];
+function trendLabel(t: HealthText, trend?: HealthTrend): string {
+  return t(trend ?? "same");
 }
 
-function statusLabel(status: HealthEpisode["status"]): string {
-  return status === "active" ? "Active" : "已結束";
+function statusLabel(t: HealthText, status: HealthEpisode["status"]): string {
+  return t(status);
 }
 
 function formatTime(timestamp: number): string {
@@ -120,6 +114,7 @@ function Dialog({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const t = useHealthText();
   return (
     <BaseDialog isOpen onClose={onClose}>
       <div className="max-h-[90vh] overflow-y-auto p-5">
@@ -129,7 +124,7 @@ function Dialog({
             type="button"
             onClick={onClose}
             className="rounded-full px-3 py-1 text-xl text-gray-500 hover:bg-gray-100"
-            aria-label="關閉"
+            aria-label={t("close")}
           >
             ×
           </button>
@@ -149,11 +144,12 @@ function ObservationFields({
   setDraft: (draft: ObservationDraft) => void;
   includeTrend: boolean;
 }) {
+  const t = useHealthText();
   return (
     <div className="space-y-4">
       {includeTrend && (
         <div>
-          <div className="mb-2 text-sm font-medium">狀況</div>
+          <div className="mb-2 text-sm font-medium">{t("trend")}</div>
           <div className="grid grid-cols-3 gap-2">
             {(["worse", "same", "better"] as const).map((trend) => (
               <button
@@ -166,7 +162,7 @@ function ObservationFields({
                     : "border-gray-200 bg-white"
                 }`}
               >
-                {trendLabel(trend)}
+                {trendLabel(t, trend)}
               </button>
             ))}
           </div>
@@ -174,7 +170,7 @@ function ObservationFields({
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm">
-          嚴重程度（選填）
+          {t("score")}
           <input
             type="number"
             min={0}
@@ -185,12 +181,12 @@ function ObservationFields({
               setDraft({ ...draft, score: event.target.value })
             }
             className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2"
-            aria-label="嚴重程度（選填）"
+            aria-label={t("score")}
             placeholder="0–10"
           />
         </label>
         <label className="text-sm">
-          實際時間
+          {t("time")}
           <input
             type="datetime-local"
             value={draft.occurredAt}
@@ -202,7 +198,7 @@ function ObservationFields({
         </label>
       </div>
       <label className="block text-sm">
-        備註（選填）
+        {t("note")}
         <textarea
           value={draft.note}
           onChange={(event) => setDraft({ ...draft, note: event.target.value })}
@@ -210,20 +206,20 @@ function ObservationFields({
         />
       </label>
       <HealthLinksInput
-        label="本次紀錄連結"
+        label={t("observationLinks")}
         value={draft.urls}
         onChange={(urls) => setDraft({ ...draft, urls })}
       />
       <div className="block text-sm">
-        Project（選填，不會阻塞儲存）
+        {t("projectOptional")}
         <ProjectTreeSelector
           iniSelectedIds={draft.projectIds}
           onChange={(projectIds) => setDraft({ ...draft, projectIds })}
-          placeholder="不選 Project"
+          placeholder={t("noProject")}
           className="mt-1"
         />
         <p className="mt-1 text-xs text-amber-700">
-          Episode／Observation 為本機資料；Project 名稱與結構仍依原本設定同步。
+          {t("projectPrivacy")}
         </p>
       </div>
     </div>
@@ -231,6 +227,8 @@ function ObservationFields({
 }
 
 export function HealthPage({ context }: { context: HealthUrlContext }) {
+  const t = useHealthText();
+  const locale = useAppStore((state) => state.locale);
   const [summaries, setSummaries] = useState<HealthEpisodeSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | undefined>(
     context.episodeId,
@@ -245,6 +243,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [episodeUrls, setEpisodeUrls] = useState("");
+  const [pendingEpisodeUrls, setPendingEpisodeUrls] = useState<string | null>(null);
   const [editUrls, setEditUrls] = useState("");
   const [exportDoctorNote, setExportDoctorNote] = useState("");
   const [includeExportProjects, setIncludeExportProjects] = useState(false);
@@ -260,7 +259,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
 
   useEffect(() => {
     void load().catch((reason) => {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(healthError(reason, t));
     });
   }, [load]);
 
@@ -282,7 +281,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     void getEpisodeObservations(selectedId)
       .then(setObservations)
       .catch((reason) => {
-        setError(reason instanceof Error ? reason.message : String(reason));
+        setError(healthError(reason, t));
       });
   }, [selectedId, summaries]);
 
@@ -297,14 +296,17 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     [filter, summaries],
   );
   const suggestions = useMemo(
-    () => recentHealthSuggestions(summaries.map(({ episode }) => episode)),
-    [summaries],
+    () => recentHealthSuggestions(summaries.map(({ episode }) => episode), [
+      t("headache"), t("stomachache"), t("soreThroat"), t("fatigue"),
+    ]),
+    [summaries, locale],
   );
 
   const closeDialog = () => {
     setDialog(null);
     setError("");
     setDraft(newDraft(context.projectId ? [context.projectId] : []));
+    setPendingEpisodeUrls(null);
   };
 
   const openExport = (episode: HealthEpisode) => {
@@ -323,6 +325,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       includeProjects: includeExportProjects,
       includeUrls: includeExportUrls,
       projects,
+      locale,
     });
   }, [
     dialog,
@@ -331,6 +334,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     includeExportUrls,
     observations,
     projects,
+    locale,
   ]);
 
   const refresh = async (episodeId?: string) => {
@@ -348,7 +352,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
   const submitCreate = async (forceNew = false) => {
     const normalizedName = name.trim();
     if (!normalizedName) {
-      setError("請輸入症狀名稱");
+      setError(t("needName"));
       return;
     }
 
@@ -372,8 +376,8 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         id: episodeId,
         observationId: createId("observation"),
         name: normalizedName,
-        occurredAt: parseLocalDateTime(draft.occurredAt),
-        score: parseScore(draft.score),
+        occurredAt: parseLocalDateTime(draft.occurredAt, t),
+        score: parseScore(draft.score, t),
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
         urls: episodeUrls.split("\n"),
@@ -382,7 +386,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       setDialog(null);
       await refresh(episodeId);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(healthError(reason, t));
     } finally {
       setSaving(false);
     }
@@ -404,18 +408,20 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       await addHealthObservation({
         id: createId("observation"),
         episodeId: episode.id,
-        occurredAt: parseLocalDateTime(draft.occurredAt),
-        score: parseScore(draft.score),
+        occurredAt: parseLocalDateTime(draft.occurredAt, t),
+        score: parseScore(draft.score, t),
         trend,
         statusTransition: transition,
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
         urls: draft.urls.split("\n"),
+        additionalEpisodeUrls: pendingEpisodeUrls?.split("\n"),
       });
       setDialog(null);
+      setPendingEpisodeUrls(null);
       await refresh(episode.id);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(healthError(reason, t));
     } finally {
       setSaving(false);
     }
@@ -429,7 +435,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       setDialog(null);
       await refresh(episode.id);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(healthError(reason, t));
     } finally {
       setSaving(false);
     }
@@ -440,8 +446,8 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     setError("");
     try {
       await updateHealthObservation(observation.id, {
-        occurredAt: parseLocalDateTime(draft.occurredAt),
-        score: parseScore(draft.score),
+        occurredAt: parseLocalDateTime(draft.occurredAt, t),
+        score: parseScore(draft.score, t),
         trend: draft.trend || undefined,
         note: draft.note.trim() || undefined,
         projectIds: draft.projectIds.length > 0 ? draft.projectIds : undefined,
@@ -450,7 +456,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       setDialog(null);
       await refresh(observation.targetId);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(healthError(reason, t));
     } finally {
       setSaving(false);
     }
@@ -460,15 +466,15 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     <section className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">不舒服</h1>
-          <p className="text-sm text-gray-500">資料只儲存在這台裝置</p>
+          <h1 className="text-xl font-bold">{t("health")}</h1>
+          <p className="text-sm text-amber-700">{t("localOnly")}</p>
         </div>
         <button
           type="button"
           onClick={openCreate}
           className="rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white shadow-sm"
         >
-          + 新增狀況
+          {t("add")}
         </button>
       </div>
 
@@ -492,11 +498,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                     : "text-gray-500"
                 }`}
               >
-                {value === "all"
-                  ? "All"
-                  : value === "active"
-                    ? "Active"
-                    : "Resolved"}
+                {t(value)}
               </button>
             ))}
           </div>
@@ -504,8 +506,8 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
           {visibleSummaries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">
               {summaries.length === 0
-                ? "還沒有紀錄，先新增目前的狀況。"
-                : "這個篩選沒有資料。"}
+                ? t("empty")
+                : t("noResults")}
             </div>
           ) : (
             <div className="space-y-3">
@@ -527,7 +529,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       <div>
                         <h2 className="text-lg font-semibold">{episode.name}</h2>
                         <p className="mt-1 text-sm text-gray-500">
-                          {formatTime(episode.startedAt)} 開始
+                          {t("started")} {formatTime(episode.startedAt)}
                         </p>
                       </div>
                       <span
@@ -537,17 +539,17 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                             : "bg-green-100 text-green-800"
                         }`}
                       >
-                        {statusLabel(episode.status)}
+                        {statusLabel(t, episode.status)}
                       </span>
                     </div>
                     <div className="mt-3 flex items-end justify-between gap-3">
                       <p className="text-sm text-gray-600">
                         {latestObservation?.score !== undefined
                           ? `${latestObservation.score}/10`
-                          : latestObservation?.note || "尚未記錄程度"}
+                          : latestObservation?.note || t("noScore")}
                       </p>
                       <span className="text-sm font-medium text-blue-600">
-                        查看 Detail →
+                        {t("details")}
                       </span>
                     </div>
                   </button>
@@ -560,7 +562,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       }}
                       className="mt-3 w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700"
                     >
-                      更新
+                      {t("update")}
                     </button>
                   )}
                 </article>
@@ -577,7 +579,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
           }
         >
           {!selectedEpisode ? (
-            <p className="lg:py-16">從左側選擇一筆狀況查看 Detail。</p>
+            <p className="lg:py-16">{t("choose")}</p>
           ) : (
             <div>
               <button
@@ -585,14 +587,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                 onClick={() => setSelectedId(undefined)}
                 className="mb-3 text-sm font-medium text-blue-600 lg:hidden"
               >
-                ← 返回 Overview
+                {t("back")}
               </button>
               <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-bold">{selectedEpisode.name}</h2>
                     <p className="mt-1 text-sm text-gray-500">
-                      {statusLabel(selectedEpisode.status)} · 開始於{" "}
+                      {statusLabel(t, selectedEpisode.status)} · {t("startedAt")}{" "}
                       {formatTime(selectedEpisode.startedAt)}
                     </p>
                   </div>
@@ -608,7 +610,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       }}
                       className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
                     >
-                      改名稱
+                      {t("rename")}
                     </button>
                     <button
                       type="button"
@@ -621,14 +623,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       }}
                       className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
                     >
-                      改 Project
+                      {t("changeProject")}
                     </button>
                   </div>
                 </div>
 
                 <div className="mt-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">狀況連結</h3>
+                    <h3 className="text-sm font-semibold">{t("episodeLinks")}</h3>
                     <button
                       type="button"
                       onClick={() => {
@@ -637,7 +639,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       }}
                       className="rounded-lg border border-gray-200 px-2 py-1 text-xs"
                     >
-                      編輯連結
+                      {t("editLinks")}
                     </button>
                   </div>
                   <HealthLinksList urls={selectedEpisode.urls} />
@@ -653,7 +655,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                         }}
                         className="rounded-xl bg-blue-600 px-3 py-3 font-semibold text-white"
                       >
-                        更新狀況
+                        {t("updateCondition")}
                       </button>
                       <button
                         type="button"
@@ -666,7 +668,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                         }}
                         className="rounded-xl border border-green-300 bg-green-50 px-3 py-3 font-semibold text-green-800"
                       >
-                        已結束
+                        {t("resolved")}
                       </button>
                     </>
                   ) : (
@@ -678,7 +680,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       }}
                       className="col-span-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 font-semibold text-amber-800"
                     >
-                      重新開啟
+                      {t("reopen")}
                     </button>
                   )}
                 </div>
@@ -687,13 +689,13 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
 
               <div className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-semibold">時間軸</h3>
+                  <h3 className="font-semibold">{t("timeline")}</h3>
                   <button
                     type="button"
                     onClick={() => openExport(selectedEpisode)}
                     className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium"
                   >
-                    匯出 Markdown
+                    {t("exportMarkdown")}
                   </button>
                 </div>
                 <div className="mt-4 space-y-4">
@@ -710,12 +712,12 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                           </p>
                           <p className="mt-1 text-sm text-gray-600">
                             {observation.statusTransition === "resolved"
-                              ? "已結束"
+                              ? t("resolved")
                               : observation.statusTransition === "reopened"
-                                ? "重新開啟"
+                                ? t("reopen")
                                 : observation.trend
-                                  ? trendLabel(observation.trend)
-                                  : "紀錄狀況"}
+                                  ? trendLabel(t, observation.trend)
+                                  : t("entry")}
                             {observation.score !== undefined
                               ? ` · ${observation.score}/10`
                               : ""}
@@ -727,7 +729,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                           )}
                           <HealthLinksList urls={observation.urls} />
                           <p className="mt-1 text-xs text-gray-400">
-                            寫入於 {formatTime(observation.createdAt)}
+                            {t("writtenAt")} {formatTime(observation.createdAt)}
                           </p>
                         </div>
                         {observation.statusTransition ? (
@@ -739,7 +741,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                             }}
                             className="shrink-0 rounded-lg border border-gray-200 px-2 py-1 text-xs"
                           >
-                            編輯連結
+                            {t("editLinks")}
                           </button>
                         ) : (
                           <button
@@ -765,7 +767,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                             }}
                             className="shrink-0 rounded-lg border border-gray-200 px-2 py-1 text-xs"
                           >
-                            修正
+                            {t("edit")}
                           </button>
                         )}
                       </div>
@@ -779,7 +781,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
       </div>
 
       {dialog?.type === "create" && (
-        <Dialog title="新增狀況" onClose={closeDialog}>
+        <Dialog title={t("add").replace(/^[+＋]\s*/, "")} onClose={closeDialog}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -803,18 +805,18 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               ))}
             </div>
             <label className="mb-4 block text-sm">
-              名稱
+              {t("name")}
               <input
                 autoFocus
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-base"
-                placeholder="例如：頭痛"
+                placeholder={t("nameExample")}
               />
             </label>
             <div className="mb-4">
               <HealthLinksInput
-                label="狀況連結"
+                label={t("episodeLinks")}
                 value={episodeUrls}
                 onChange={setEpisodeUrls}
               />
@@ -830,16 +832,16 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               disabled={saving}
               className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-50"
             >
-              {saving ? "儲存中…" : "儲存"}
+              {saving ? t("saving") : t("save")}
             </button>
           </form>
         </Dialog>
       )}
 
       {dialog?.type === "duplicates" && (
-        <Dialog title={`已找到「${dialog.name}」`} onClose={closeDialog}>
+        <Dialog title={t("found", { name: dialog.name })} onClose={closeDialog}>
           <p className="mb-4 text-sm text-gray-600">
-            請確認要更新哪一筆，不要自動合併同名狀況。
+            {t("duplicateHelp")}
           </p>
           <div className="space-y-2">
             {dialog.episodes.map((episode) => {
@@ -852,21 +854,28 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                   type="button"
                   onClick={() => {
                     setSelectedId(episode.id);
-                    setDialog(null);
+                    setDraft(dialog.draft);
+                    setPendingEpisodeUrls(episodeUrls);
+                    setError("");
+                    setDialog({ type: "update", episode });
                   }}
                   className="w-full rounded-xl border border-gray-200 p-3 text-left hover:bg-gray-50"
                 >
                   <span className="font-semibold">{episode.name}</span>
                   <span className="mt-1 block text-sm text-gray-500">
-                    {formatTime(episode.startedAt)} 開始
+                    {t("started")} {formatTime(episode.startedAt)}
                     {summary?.latestObservation?.score !== undefined
-                      ? ` · 最近 ${summary.latestObservation.score}/10`
+                      ? ` · ${t("recent")} ${summary.latestObservation.score}/10`
                       : ""}
                   </span>
                 </button>
               );
             })}
           </div>
+          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+          <button type="button" onClick={() => { setError(""); setDialog({ type: "create" }); }} className="mt-4 w-full rounded-xl border border-gray-300 px-4 py-3 text-sm">
+            {t("returnEdit")}
+          </button>
           <button
             type="button"
             disabled={saving}
@@ -876,7 +885,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             }}
             className="mt-4 w-full rounded-xl border border-blue-300 bg-blue-50 px-4 py-3 font-semibold text-blue-700"
           >
-            這次是新的一筆，新增一次
+            {t("createSeparate")}
           </button>
         </Dialog>
       )}
@@ -885,8 +894,8 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
         <Dialog
           title={
             draft.trend === "resolved"
-              ? `結束「${dialog.episode.name}」`
-              : `更新「${dialog.episode.name}」`
+              ? t("endTitle", { name: dialog.episode.name })
+              : t("updateTitle", { name: dialog.episode.name })
           }
           onClose={closeDialog}
         >
@@ -904,20 +913,30 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               setDraft={setDraft}
               includeTrend={draft.trend !== "resolved"}
             />
+            {pendingEpisodeUrls !== null && (
+              <div className="mt-4">
+                <HealthLinksInput
+                  label={t("additionalLinks")}
+                  value={pendingEpisodeUrls}
+                  onChange={setPendingEpisodeUrls}
+                />
+                <p className="mt-1 text-xs text-gray-500">{t("additionalHelp")}</p>
+              </div>
+            )}
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
               type="submit"
               disabled={saving}
               className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-50"
             >
-              {draft.trend === "resolved" ? "確認已結束" : "儲存更新"}
+              {draft.trend === "resolved" ? t("confirmEnd") : t("saveUpdate")}
             </button>
           </form>
         </Dialog>
       )}
 
       {dialog?.type === "reopen" && (
-        <Dialog title={`重新開啟「${dialog.episode.name}」`} onClose={closeDialog}>
+        <Dialog title={t("reopenTitle", { name: dialog.episode.name })} onClose={closeDialog}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -930,7 +949,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               includeTrend={false}
             />
             <p className="mt-3 text-sm text-gray-500">
-              建議在備註寫下重新開啟原因，時間軸會保留結案與重新開啟紀錄。
+              {t("reopenHelp")}
             </p>
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
@@ -938,14 +957,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               disabled={saving}
               className="mt-5 w-full rounded-xl bg-amber-600 px-4 py-3 font-semibold text-white disabled:opacity-50"
             >
-              確認重新開啟
+              {t("confirmReopen")}
             </button>
           </form>
         </Dialog>
       )}
 
       {dialog?.type === "edit-name" && (
-        <Dialog title="修正名稱" onClose={closeDialog}>
+        <Dialog title={t("editName")} onClose={closeDialog}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -964,14 +983,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               disabled={saving}
               className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white"
             >
-              儲存
+              {t("save")}
             </button>
           </form>
         </Dialog>
       )}
 
       {dialog?.type === "edit-observation" && (
-        <Dialog title="修正 Observation" onClose={closeDialog}>
+        <Dialog title={t("editObservation")} onClose={closeDialog}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -989,7 +1008,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               disabled={saving}
               className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white"
             >
-              儲存修正
+              {t("saveEdit")}
             </button>
           </form>
         </Dialog>
@@ -997,7 +1016,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
 
       {(dialog?.type === "edit-episode-urls" ||
         dialog?.type === "edit-observation-urls") && (
-        <Dialog title="編輯連結" onClose={closeDialog}>
+        <Dialog title={t("editLinks")} onClose={closeDialog}>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -1014,36 +1033,34 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                   }
                   setDialog(null);
                 } catch (reason) {
-                  setError(reason instanceof Error ? reason.message : String(reason));
+                  setError(healthError(reason, t));
                 } finally {
                   setSaving(false);
                 }
               })();
             }}
           >
-            <HealthLinksInput label="連結" value={editUrls} onChange={setEditUrls} />
+            <HealthLinksInput label={t("links")} value={editUrls} onChange={setEditUrls} />
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button type="submit" disabled={saving} className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-50">
-              儲存
+              {t("save")}
             </button>
           </form>
         </Dialog>
       )}
 
       {dialog?.type === "edit-projects" && (
-        <Dialog title={`修改「${dialog.episode.name}」的 Project`} onClose={closeDialog}>
+        <Dialog title={t("changeProjectTitle", { name: dialog.episode.name })} onClose={closeDialog}>
           <p className="mb-4 text-sm text-gray-500">
-            這會成為之後新增 Observation 的預設 Project；既有 Observation
-            不會被修改。
+            {t("projectHelp")}
           </p>
           <ProjectTreeSelector
             iniSelectedIds={draft.projectIds}
             onChange={(projectIds) => setDraft({ ...draft, projectIds })}
-            placeholder="不選 Project"
+            placeholder={t("noProject")}
           />
           <p className="mt-2 text-xs text-amber-700">
-            這裡變更的是本機 Episode 的 Project 關聯。若新增或改名 Project，
-            該 Project 本身仍會依原本同步設定上傳。
+            {t("projectWarning")}
           </p>
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           <button
@@ -1061,7 +1078,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                 await refresh(dialog.episode.id);
               } catch (reason) {
                 setError(
-                  reason instanceof Error ? reason.message : String(reason),
+                  healthError(reason, t),
                 );
               } finally {
                 setSaving(false);
@@ -1069,20 +1086,21 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             }}
             className="mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white"
           >
-            儲存
+            {t("save")}
           </button>
         </Dialog>
       )}
 
       {dialog?.type === "export" && (
-        <Dialog title={`匯出「${dialog.episode.name}」`} onClose={closeDialog}>
+        <Dialog title={t("exportTitle", { name: dialog.episode.name })} onClose={closeDialog}>
+          <p className="mb-3 text-sm text-amber-700">{t("exportNotBackup")}</p>
           <label className="block text-sm font-medium">
-            給醫師的說明（選填）
+            {t("doctorNote")}
             <textarea
               value={exportDoctorNote}
               onChange={(event) => setExportDoctorNote(event.target.value)}
               className="mt-1 min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2"
-              placeholder="例如：近期服用藥物、想請醫師特別確認的事項"
+              placeholder={t("doctorExample")}
             />
           </label>
           <label className="mt-3 flex items-center gap-2 text-sm">
@@ -1093,7 +1111,7 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                 setIncludeExportProjects(event.target.checked)
               }
             />
-            包含 Project 名稱
+            {t("includeProjects")}
           </label>
           <label className="mt-3 flex items-center gap-2 text-sm">
             <input
@@ -1101,32 +1119,32 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               checked={includeExportUrls}
               onChange={(event) => setIncludeExportUrls(event.target.checked)}
             />
-            包含連結（網址可能含有敏感資訊）
+            {t("includeLinks")}
           </label>
-          <p className="mt-1 text-xs text-gray-500">此選項只控制連結欄位；備註內的網址仍會匯出。</p>
+          <p className="mt-1 text-xs text-gray-500">{t("exportLinkNote")}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={() => setShowExportPreview(true)}
               className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white"
             >
-              預覽
+              {t("preview")}
             </button>
             <button
               type="button"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(exportMarkdown);
-                  setExportMessage("已複製 Markdown");
+                  setExportMessage(t("copied"));
                 } catch (reason) {
                   setExportMessage(
-                    `複製失敗：${reason instanceof Error ? reason.message : String(reason)}`,
+                    t("copyFailed", { error: reason instanceof Error ? reason.message : String(reason) }),
                   );
                 }
               }}
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
-              複製
+              {t("copy")}
             </button>
             <button
               type="button"
@@ -1135,14 +1153,14 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
               }
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
-              下載 .md
+              {t("download")}
             </button>
             <button
               type="button"
               onClick={closeDialog}
               className="ml-auto rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
-              取消
+              {t("cancel")}
             </button>
           </div>
           {exportMessage && (

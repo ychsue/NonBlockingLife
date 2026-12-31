@@ -124,6 +124,7 @@ export function SyncStatus({
       此操作不可復原: "此操作不可復原。",
       "請選擇匯出格式：JSON（最穩定）或 Markdown 表格（AI/人類友善）。":
         "請選擇匯出格式：JSON（最穩定）或 Markdown 表格（AI/人類友善）。",
+      健康備份警告: "健康紀錄不包含在 JSON 或 Markdown 備份中，也無法透過同步還原。清除瀏覽器資料或更換裝置可能造成遺失。",
       "匯出 JSON": "匯出 JSON",
       "匯出 Markdown": "匯出 Markdown",
       取消: "取消",
@@ -192,6 +193,7 @@ export function SyncStatus({
       此操作不可復原: "This action cannot be undone.",
       "請選擇匯出格式：JSON（最穩定）或 Markdown 表格（AI/人類友善）。":
         "Please choose the export format: JSON (most stable) or Markdown table (AI/human-friendly).",
+      健康備份警告: "Health records are not included in JSON or Markdown backups and cannot be restored by sync. Clearing browser data or changing devices may cause data loss.",
       "匯出 JSON": "Export JSON",
       "匯出 Markdown": "Export Markdown",
       取消: "Cancel",
@@ -262,6 +264,7 @@ export function SyncStatus({
       此操作不可復原: "この操作は元に戻せません。",
       "請選擇匯出格式：JSON（最穩定）或 Markdown 表格（AI/人類友善）。":
         "エクスポート形式を選択してください: JSON（最も安定）または Markdown テーブル（AI/人間に優しい）。",
+      健康備份警告: "体調記録は JSON / Markdown バックアップに含まれず、同期による復元もできません。ブラウザデータの消去や端末の変更により失われる可能性があります。",
       "匯出 JSON": "JSON をエクスポート",
       "匯出 Markdown": "Markdown をエクスポート",
       取消: "キャンセル",
@@ -927,6 +930,9 @@ export function SyncStatus({
               {tHere(
                 "請選擇匯出格式：JSON（最穩定）或 Markdown 表格（AI/人類友善）。",
               )}
+            </p>
+            <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              {tHere("健康備份警告")}
             </p>
             <div className="grid grid-cols-1 gap-2 mb-3">
               <button

@@ -444,6 +444,26 @@ export function GuidePage() {
 
         <GuideHowToUse />
 
+        <div className="bg-white border border-gray-200 rounded-lg p-5">
+          <h3 className="text-lg font-semibold text-gray-800 mb-3">
+            {locale === "zh-TW" ? "🩺 不舒服紀錄" : locale === "ja" ? "🩺 体調記録" : "🩺 Health records"}
+          </h3>
+          <p className="text-sm text-gray-700">
+            {locale === "zh-TW"
+              ? "在「不舒服」新增狀況、記錄程度與時間，並在 Detail 更新或結束。相同名稱不會自動合併；可以選擇既有狀況或新增一筆。可加入連結、匯出單筆 Markdown，或建立相關待辦（預設加入 Inbox）。"
+              : locale === "ja"
+                ? "「体調」から状況を追加し、重症度と時刻を記録できます。詳細画面で更新・終了でき、同名の記録は自動統合されません。リンクの追加、単一記録の Markdown 出力、関連タスクの作成（既定は Inbox）もできます。"
+                : "Use Health to add a condition and record its severity and time. Update or resolve it in details. Records with the same name are not merged automatically. You can add links, export one record as Markdown, or create a related task (Inbox by default)."}
+          </p>
+          <p className="mt-2 text-sm text-amber-700">
+            {locale === "zh-TW"
+              ? "健康紀錄只在本機，不包含在同步或一般備份內；單筆 Markdown 不能還原。清除瀏覽器資料或更換裝置前請留意。此功能不是醫療診斷。"
+              : locale === "ja"
+                ? "体調記録は端末内のみで、同期や通常のバックアップには含まれません。単一記録の Markdown からは復元できません。ブラウザデータの消去や端末の変更にご注意ください。医療診断ではありません。"
+                : "Health records are local only and are not included in sync or regular backups. A single-record Markdown export cannot restore them. Take care before clearing browser data or changing devices. This is not a medical diagnosis."}
+          </p>
+        </div>
+
         <GuideDataImportAndExport />
 
         <GuideSyncExplanation />

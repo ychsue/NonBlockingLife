@@ -4,6 +4,7 @@ import type {
   HealthObservation,
   ProjectItem,
 } from "../db/schema";
+import type { SupportedLocale } from "../i18n";
 
 export interface BuildHealthMarkdownOptions {
   doctorNote?: string;
@@ -11,23 +12,23 @@ export interface BuildHealthMarkdownOptions {
   includeUrls?: boolean;
   projects?: ProjectItem[];
   exportedAt?: number;
+  locale?: SupportedLocale;
 }
+
+const labels = {
+  "zh-TW": { status: "狀態", active: "Active", resolved: "已結束", start: "開始", end: "結束", link: "連結", exported: "匯出時間", doctor: "給醫師的說明", timeline: "時間軸", time: "實際發生時間", trend: "狀況", score: "嚴重程度", note: "備註", missing: "未填", reopened: "重新開啟", worse: "變差", same: "差不多", better: "好轉", disclaimer: "此紀錄由使用者自行填寫，僅供就醫溝通參考，並非醫療診斷。" },
+  en: { status: "Status", active: "Active", resolved: "Resolved", start: "Started", end: "Ended", link: "Link", exported: "Exported", doctor: "Note for clinician", timeline: "Timeline", time: "Actual time", trend: "Trend", score: "Severity", note: "Note", missing: "Not recorded", reopened: "Reopened", worse: "Worse", same: "Same", better: "Better", disclaimer: "This record was entered by the user for communication with a clinician; it is not a medical diagnosis." },
+  ja: { status: "状態", active: "進行中", resolved: "終了", start: "開始", end: "終了", link: "リンク", exported: "出力日時", doctor: "医師へのメモ", timeline: "タイムライン", time: "実際の時刻", trend: "状態", score: "重症度", note: "メモ", missing: "未記入", reopened: "再開", worse: "悪化", same: "変わらない", better: "改善", disclaimer: "この記録は利用者が入力した診療時の参考情報であり、医学的診断ではありません。" },
+} as const;
 
 function escapeMarkdownCell(value: string): string {
   return value.replace(/\r?\n/g, "<br>").replace(/\|/g, "\\|");
 }
 
-function observationLabel(observation: HealthObservation): string {
-  if (observation.statusTransition === "resolved") return "已結束";
-  if (observation.statusTransition === "reopened") return "重新開啟";
-  return (
-    {
-      worse: "變差",
-      same: "差不多",
-      better: "好轉",
-      resolved: "已結束",
-    } as const
-  )[observation.trend ?? "same"];
+function observationLabel(observation: HealthObservation, label: typeof labels[SupportedLocale]): string {
+  if (observation.statusTransition === "resolved") return label.resolved;
+  if (observation.statusTransition === "reopened") return label.reopened;
+  return label[observation.trend ?? "same"];
 }
 
 function projectNames(
@@ -44,16 +45,17 @@ export function buildHealthEpisodeMarkdown(
   options: BuildHealthMarkdownOptions = {},
 ): string {
   const projects = options.projects ?? [];
+  const label = labels[options.locale ?? "zh-TW"];
   const exportedAt = options.exportedAt ?? Date.now();
   const lines = [
     `# ${escapeMarkdownCell(episode.name)}`,
     "",
-    `- 狀態：${episode.status === "active" ? "Active" : "已結束"}`,
-    `- 開始：${dayjs(episode.startedAt).format("YYYY/MM/DD HH:mm")}`,
+    `- ${label.status}：${episode.status === "active" ? label.active : label.resolved}`,
+    `- ${label.start}：${dayjs(episode.startedAt).format("YYYY/MM/DD HH:mm")}`,
   ];
 
   if (episode.endedAt !== undefined) {
-    lines.push(`- 結束：${dayjs(episode.endedAt).format("YYYY/MM/DD HH:mm")}`);
+    lines.push(`- ${label.end}：${dayjs(episode.endedAt).format("YYYY/MM/DD HH:mm")}`);
   }
   if (options.includeProjects && episode.projectIds?.length) {
     lines.push(
@@ -61,22 +63,22 @@ export function buildHealthEpisodeMarkdown(
     );
   }
   if (options.includeUrls && episode.urls?.length) {
-    lines.push(...episode.urls.flatMap((url) => url.split(/\r?\n/)).map((url) => `- 連結：${url}`));
+    lines.push(...episode.urls.flatMap((url) => url.split(/\r?\n/)).map((url) => `- ${label.link}：${url}`));
   }
   lines.push(
-    `- 匯出時間：${dayjs(exportedAt).format("YYYY/MM/DD HH:mm")}`,
+    `- ${label.exported}：${dayjs(exportedAt).format("YYYY/MM/DD HH:mm")}`,
   );
 
   const doctorNote = options.doctorNote?.trim();
   if (doctorNote) {
-    lines.push("", "## 給醫師的說明", "", doctorNote);
+    lines.push("", `## ${label.doctor}`, "", doctorNote);
   }
 
   lines.push(
     "",
-    "## 時間軸",
+    `## ${label.timeline}`,
     "",
-    `| 實際發生時間 | 狀況 | 嚴重程度 | 備註 |${options.includeProjects ? " Project |" : ""}${options.includeUrls ? " 連結 |" : ""}`,
+    `| ${label.time} | ${label.trend} | ${label.score} | ${label.note} |${options.includeProjects ? " Project |" : ""}${options.includeUrls ? ` ${label.link} |` : ""}`,
     `|---|---|---:|---|${options.includeProjects ? "---|" : ""}${options.includeUrls ? "---|" : ""}`,
   );
 
@@ -89,8 +91,8 @@ export function buildHealthEpisodeMarkdown(
   for (const observation of sortedObservations) {
     const cells = [
       dayjs(observation.occurredAt).format("YYYY/MM/DD HH:mm"),
-      observationLabel(observation),
-      observation.score === undefined ? "未填" : `${observation.score}/10`,
+      observationLabel(observation, label),
+      observation.score === undefined ? label.missing : `${observation.score}/10`,
       observation.note ?? "",
     ];
     if (options.includeProjects) {
@@ -106,7 +108,7 @@ export function buildHealthEpisodeMarkdown(
     "",
     "---",
     "",
-    "此紀錄由使用者自行填寫，僅供就醫溝通參考，並非醫療診斷。",
+    label.disclaimer,
     "",
   );
   return lines.join("\n");

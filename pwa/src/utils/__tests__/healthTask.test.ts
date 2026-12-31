@@ -8,6 +8,7 @@ import { interruptTask, startTask } from "../taskFlow";
 
 describe("health episode tasks", () => {
   beforeEach(async () => {
+    useAppStore.setState({ locale: "zh-TW" });
     await db.open();
     await db.episodes.add({
       id: "ep(1)",
@@ -77,6 +78,14 @@ describe("health episode tasks", () => {
     await openTaskUrl(task.url);
     expect(useAppStore.getState().healthUrlContext).toEqual({ view: "overview" });
     expect(useAppStore.getState().globalToast?.message).toContain("找不到");
+  });
+
+  it("uses the current language for newly created links and missing-record warnings", async () => {
+    useAppStore.setState({ locale: "en" });
+    const task = await createHealthTask("missing", "Follow up", "Task_Pool");
+    expect(parseTaskUrls(task.url).links[0].label).toBe("View health record");
+    await openTaskUrl(task.url);
+    expect(useAppStore.getState().globalToast?.message).toContain("not found");
   });
 
   it("switches from a running task only when explicitly interrupted", async () => {

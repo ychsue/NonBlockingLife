@@ -2,6 +2,7 @@ import { useAppStore } from "../store/appStore";
 import { SheetName } from "../hooks/useUrlAction";
 import { useProductTourContext } from "./tour/ProductTourContext";
 import { useScrollendThenResize } from "../hooks/useScrollendThenResize";
+import { useHealthText } from "./health/healthText";
 
 type AllPages = SheetName | "selection_cache" | "log" | "guide" | "macro";
 
@@ -22,6 +23,7 @@ const TABS: { sheet: AllPages; label: string; icon: string }[] = [
 const EXPERIMENTAL_TABS: string[] = ["macro", "debug"];
 
 export function TabNavigation() {
+  const tHealth = useHealthText();
   const currentSheet = useAppStore((state) => state.currentSheet);
   const setCurrentSheet = useAppStore((state) => state.setCurrentSheet);
   const experimentalFeaturesEnabled = useAppStore(
@@ -70,7 +72,7 @@ export function TabNavigation() {
             }`}
           >
             <span className="mr-1">{icon}</span>
-            {label}
+            {sheet === "health" ? tHealth("health") : label}
           </button>
         ))}
       </div>

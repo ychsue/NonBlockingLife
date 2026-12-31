@@ -5,7 +5,7 @@ import type {
   HealthObservation,
   HealthTrend,
 } from "./schema.js";
-import { validateHealthUrls } from "../utils/healthLinks.js";
+import { mergeHealthUrls, validateHealthUrls } from "../utils/healthLinks.js";
 
 export interface CreateHealthEpisodeInput {
   id: string;
@@ -31,6 +31,7 @@ export interface AddHealthObservationInput {
   note?: string;
   projectIds?: string[];
   urls?: string[];
+  additionalEpisodeUrls?: string[];
 }
 
 export interface UpdateHealthObservationInput {
@@ -160,6 +161,7 @@ export async function addHealthObservation(
     async () => {
       const episode = await db.episodes.get(input.episodeId);
       if (!episode) throw new Error("episode not found");
+      const mergedEpisodeUrls = mergeHealthUrls(episode.urls, input.additionalEpisodeUrls);
 
       if (input.occurredAt < episode.startedAt) {
         throw new Error("observation cannot occur before the episode started");
@@ -215,6 +217,9 @@ export async function addHealthObservation(
         });
       }
 
+      if (input.additionalEpisodeUrls?.some((url) => url.trim())) {
+        await db.episodes.update(episode.id, { urls: mergedEpisodeUrls, updatedAt: createdAt });
+      }
       await db.observations.add(observation);
     },
   );
