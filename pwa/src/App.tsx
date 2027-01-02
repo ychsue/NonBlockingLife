@@ -138,7 +138,7 @@ export default function App() {
       "To New Version":
         `The update is version ${import.meta.env.__APP_VERSION__}` +
         "\n\r**Please note**: 🎉Happy New Year!\n\r" +
-        "The update adds [🩺 Health](?sheet=health) for quick health tracking and simplifies the Tabs.",
+        "The update adds {[🩺 Health](?sheet=health)} for quick health tracking and provides a delete function before syncing function becomes available.",
       "openDialog.clockNotSelected.message":
         "Please select a clock app in the APP settings before setting an alarm.",
       "openDialog.exactAlarmPermission.title":
@@ -160,7 +160,7 @@ export default function App() {
       "To New Version":
         `此次更新為${import.meta.env.__APP_VERSION__}` +
         "\n\r**注意**：🎉新年快樂！\n\r" +
-        "新增[🩺不舒服](?sheet=health)以快速記錄健康狀況，順便讓Tabs更簡潔。",
+        "新增{[🩺不舒服](?sheet=health)}以快速記錄健康狀況，同步功能實作前先提供delete功能。",
       "openDialog.clockNotSelected.title": "未選擇時鐘應用",
       "openDialog.clockNotSelected.message":
         "請先由APP設定選擇一個時鐘應用以設定鬧鐘。",
@@ -183,7 +183,7 @@ export default function App() {
       "To New Version":
         `今回の更新はバージョン ${import.meta.env.__APP_VERSION__} です` +
         "\n\r**注意**：🎉新年快樂！\n\r" +
-        "今回の更新では[🩺不舒服](?sheet=health)が追加され、健康状況を素早く記録できるようになり、Tabsも簡潔になりました。",
+        "今回の更新では{[🩺不舒服](?sheet=health)}が追加され、健康状況を素早く記録できるようになり、同期機能実装前に削除機能も提供されます。",
       "openDialog.clockNotSelected.title": "時計アプリが選択されていません",
       "openDialog.clockNotSelected.message":
         "アラームを設定する前に、APPの設定で時計アプリを選択してください。",

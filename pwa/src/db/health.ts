@@ -284,6 +284,55 @@ export async function getHealthEpisodeSummaries(): Promise<
     .sort((left, right) => right.episode.startedAt - left.episode.startedAt);
 }
 
+export async function deleteHealthEpisode(episodeId: string): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.episodes, db.observations],
+    async () => {
+      const episode = await db.episodes.get(episodeId);
+      if (!episode || episode.kind !== "health") {
+        throw new Error("episode not found");
+      }
+
+      await db.observations
+        .where("[targetType+targetId]")
+        .equals(["episode", episodeId])
+        .delete();
+      await db.episodes.delete(episodeId);
+    },
+  );
+}
+
+export async function deleteHealthObservation(
+  observationId: string,
+): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.episodes, db.observations],
+    async () => {
+      const observation = await db.observations.get(observationId);
+      if (
+        !observation ||
+        observation.kind !== "health" ||
+        observation.targetType !== "episode"
+      ) {
+        throw new Error("observation not found");
+      }
+      if (observation.statusTransition) {
+        throw new Error("status transition observations are read-only");
+      }
+
+      const episode = await db.episodes.get(observation.targetId);
+      if (!episode || episode.kind !== "health") {
+        throw new Error("episode not found");
+      }
+
+      await db.observations.delete(observationId);
+      await db.episodes.update(episode.id, { updatedAt: Date.now() });
+    },
+  );
+}
+
 export async function updateHealthEpisodeName(
   episodeId: string,
   name: string,

@@ -3,6 +3,8 @@ import dayjs from "dayjs";
 import {
   addHealthObservation,
   createHealthEpisode,
+  deleteHealthEpisode,
+  deleteHealthObservation,
   findActiveEpisodesByName,
   getEpisodeObservations,
   getHealthEpisodeSummaries,
@@ -44,6 +46,8 @@ type DialogState =
   | { type: "edit-observation"; observation: HealthObservation }
   | { type: "edit-episode-urls"; episode: HealthEpisode }
   | { type: "edit-observation-urls"; observation: HealthObservation }
+  | { type: "delete-observation"; observation: HealthObservation }
+  | { type: "delete"; episode: HealthEpisode }
   | { type: "export"; episode: HealthEpisode }
   | null;
 
@@ -519,6 +523,36 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
     }
   };
 
+  const submitDelete = async (episode: HealthEpisode) => {
+    setSaving(true);
+    setError("");
+    try {
+      await deleteHealthEpisode(episode.id);
+      setDialog(null);
+      setObservations([]);
+      setSelectedId(undefined);
+      await load();
+    } catch (reason) {
+      setError(healthError(reason, t));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitObservationDelete = async (observation: HealthObservation) => {
+    setSaving(true);
+    setError("");
+    try {
+      await deleteHealthObservation(observation.id);
+      setDialog(null);
+      await refresh(observation.targetId);
+    } catch (reason) {
+      setError(healthError(reason, t));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -682,6 +716,15 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
                       className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
                     >
                       {t("changeProject")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDialog({ type: "delete", episode: selectedEpisode })
+                      }
+                      className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700"
+                    >
+                      {t("delete")}
                     </button>
                   </div>
                 </div>
@@ -1082,6 +1125,19 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
             >
               {t("saveEdit")}
             </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                setDialog({
+                  type: "delete-observation",
+                  observation: dialog.observation,
+                })
+              }
+              className="mt-3 w-full rounded-xl border border-red-200 px-4 py-3 font-semibold text-red-700"
+            >
+              {t("deleteObservation")}
+            </button>
           </form>
         </Dialog>
       )}
@@ -1160,6 +1216,76 @@ export function HealthPage({ context }: { context: HealthUrlContext }) {
           >
             {t("save")}
           </button>
+        </Dialog>
+      )}
+
+      {dialog?.type === "delete" && (
+        <Dialog
+          title={t("deleteTitle", { name: dialog.episode.name })}
+          onClose={closeDialog}
+        >
+          <p className="text-sm text-red-700">
+            {t("deleteWarning", {
+              count: String(
+                summaries.find(
+                  ({ episode }) => episode.id === dialog.episode.id,
+                )?.observationCount ?? observations.length,
+              ),
+            })}
+          </p>
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={closeDialog}
+              className="flex-1 rounded-xl border border-gray-300 px-4 py-3 font-semibold"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submitDelete(dialog.episode)}
+              className="flex-1 rounded-xl bg-red-600 px-4 py-3 font-semibold text-white disabled:opacity-50"
+            >
+              {saving ? t("deleting") : t("confirmDelete")}
+            </button>
+          </div>
+        </Dialog>
+      )}
+
+      {dialog?.type === "delete-observation" && (
+        <Dialog
+          title={t("deleteObservationTitle")}
+          onClose={closeDialog}
+        >
+          <p className="text-sm text-red-700">
+            {t("deleteObservationWarning", {
+              time: formatTime(dialog.observation.occurredAt),
+            })}
+          </p>
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={closeDialog}
+              className="flex-1 rounded-xl border border-gray-300 px-4 py-3 font-semibold"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                void submitObservationDelete(dialog.observation)
+              }
+              className="flex-1 rounded-xl bg-red-600 px-4 py-3 font-semibold text-white disabled:opacity-50"
+            >
+              {saving ? t("deleting") : t("confirmDelete")}
+            </button>
+          </div>
         </Dialog>
       )}
 

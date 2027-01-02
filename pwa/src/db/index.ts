@@ -17,6 +17,8 @@ export {
   addHealthObservation,
   compareHealthObservations,
   createHealthEpisode,
+  deleteHealthEpisode,
+  deleteHealthObservation,
   findActiveEpisodesByName,
   getEpisodeObservations,
   getHealthEpisodeSummaries,

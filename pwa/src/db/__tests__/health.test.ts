@@ -5,6 +5,8 @@ import {
   addHealthObservation,
   compareHealthObservations,
   createHealthEpisode,
+  deleteHealthEpisode,
+  deleteHealthObservation,
   findActiveEpisodesByName,
   getEpisodeObservations,
   getHealthEpisodeSummaries,
@@ -340,6 +342,87 @@ describe("health phase 0 data", () => {
     const [summary] = await getHealthEpisodeSummaries();
     expect(summary.observationCount).toBe(2);
     expect(summary.latestObservation?.id).toBe("observation-backfill");
+  });
+
+  it("deletes an episode and only its attached observations atomically", async () => {
+    await createHealthEpisode({
+      id: "episode-delete",
+      observationId: "observation-first",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-second",
+      episodeId: "episode-delete",
+      occurredAt: 2000,
+      createdAt: 2000,
+    });
+    await createHealthEpisode({
+      id: "episode-keep",
+      observationId: "observation-keep",
+      name: "疲倦",
+      occurredAt: 3000,
+      createdAt: 3000,
+    });
+
+    await deleteHealthEpisode("episode-delete");
+
+    expect(await db.episodes.get("episode-delete")).toBeUndefined();
+    expect(await getEpisodeObservations("episode-delete")).toEqual([]);
+    expect(await db.episodes.get("episode-keep")).toBeDefined();
+    expect(await db.observations.get("observation-keep")).toBeDefined();
+  });
+
+  it("rejects deleting an episode that does not exist", async () => {
+    await expect(deleteHealthEpisode("missing")).rejects.toThrow(
+      "episode not found",
+    );
+  });
+
+  it("deletes a regular observation without deleting its episode", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-first",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-second",
+      episodeId: "episode-1",
+      occurredAt: 2000,
+      createdAt: 2000,
+    });
+
+    await deleteHealthObservation("observation-second");
+
+    expect(await db.observations.get("observation-second")).toBeUndefined();
+    expect(await db.observations.get("observation-first")).toBeDefined();
+    expect(await db.episodes.get("episode-1")).toBeDefined();
+  });
+
+  it("does not delete status-transition observations", async () => {
+    await createHealthEpisode({
+      id: "episode-1",
+      observationId: "observation-first",
+      name: "頭痛",
+      occurredAt: 1000,
+      createdAt: 1000,
+    });
+    await addHealthObservation({
+      id: "observation-resolved",
+      episodeId: "episode-1",
+      occurredAt: 2000,
+      createdAt: 2000,
+      trend: "resolved",
+      statusTransition: "resolved",
+    });
+
+    await expect(
+      deleteHealthObservation("observation-resolved"),
+    ).rejects.toThrow("status transition observations are read-only");
+    expect(await db.observations.get("observation-resolved")).toBeDefined();
   });
 
   it("corrects names and regular observation fields", async () => {
